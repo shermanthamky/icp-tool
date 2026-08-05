@@ -11,7 +11,8 @@
     "start": "node server/src/server.js",
     "dev": "node --watch server/src/server.js",
     "migrate": "node server/scripts/migrate.js",
-    "test": "node --test --test-concurrency=1 server/test/",
+    "test": "node --test --test-concurrency=1 \"server/test/**/*.test.js\"",
+    "test:postgres": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://convert:convert@127.0.0.1:5432/convert_test} node --test --test-concurrency=1 \"server/test/**/*.test.js\"",
     "fixture-site": "node server/test/fixtures/serve-fixture-site.js"
   },
   "dependencies": {

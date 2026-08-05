@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { parseJson, serializeJson, toBool, toIso } from '../db/index.js';
+import { THEME_KEYS } from '../services/analysis/themes.js';
 
 const SUMMARY_COLUMNS = `
   p.id, p.user_id, p.name, p.url, p.linkedin, p.twitter, p.goal,
@@ -30,10 +31,21 @@ function mapSummary(row) {
  * Full project payload for GET /projects/:id. Themes and insights are null while
  * an analysis is in flight, which is the contract the frontend polls against.
  */
+/**
+ * Postgres JSONB does not preserve object key order, so themes are rebuilt in the
+ * documented order to keep responses identical across storage drivers.
+ */
+function orderThemes(themes) {
+  if (!themes) return null;
+  const ordered = {};
+  for (const key of THEME_KEYS) ordered[key] = themes[key] ?? [];
+  return ordered;
+}
+
 function mapFull(row) {
   const summary = mapSummary(row);
   if (!summary) return null;
-  const themes = parseJson(row.themes);
+  const themes = orderThemes(parseJson(row.themes));
   const insights = parseJson(row.insights);
   return {
     ...summary,

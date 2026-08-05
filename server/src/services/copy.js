@@ -132,24 +132,36 @@ export function generateCopyRecommendations({ themes = {}, insights = {}, goal, 
   return {
     goal,
     goalLabel: GOAL_META[goal].label,
-    headlines: buildHeadlines(context),
+    headlines: buildHeadlines(context, goal),
     subheads: buildSubheads(context),
     benefits: buildBenefits(context),
     ctas: CTA_PATTERNS[goal](context).map((cta) => cta.trim()),
     adKeywords: {
       clusters: buildClusters(themes),
-      angles: buildAngles(context),
+      angles: buildAngles(context, goal),
       negatives: buildNegatives(goal, themes),
     },
   };
 }
 
-function buildHeadlines(context) {
+/**
+ * Four of the five patterns are goal-independent; the fourth slot carries the
+ * goal's framing so switching goals on the copy page changes the hero options,
+ * not only the CTAs.
+ */
+const GOAL_HEADLINES = {
+  demo: (context) => `See ${titleCase(context.outcome)} in Action, Live`,
+  leads: (context) => `Finally, a Solution That Delivers on ${titleCase(context.outcome)}`,
+  purchase: (context) => `Get ${titleCase(context.outcome)} Without the Wait`,
+  awareness: (context) => `What ${titleCase(context.pain)} Is Really Costing You`,
+};
+
+function buildHeadlines(context, goal) {
   return [
     `Stop Losing Revenue to ${titleCase(context.pain)}`,
     `${titleCase(context.outcome)} Starts Here`,
     `The ${titleCase(context.differentiator)} Built for Growth`,
-    `Finally, a Solution That Delivers on ${titleCase(context.outcome)}`,
+    GOAL_HEADLINES[goal](context),
     `Transform Your Approach to ${titleCase(context.pain)}`,
   ];
 }
@@ -179,10 +191,17 @@ function buildClusters(themes) {
   ];
 }
 
-function buildAngles(context) {
+const GOAL_ANGLES = {
+  demo: (context) => `Watch ${titleCase(context.brand)} fix ${context.pain} in a 20-minute walkthrough.`,
+  leads: (context) => `Still fighting ${context.pain}? Here is the faster path to ${context.outcomeAlt}.`,
+  purchase: (context) => `${titleCase(context.outcome)} today — no procurement cycle required.`,
+  awareness: (context) => `The real cost of ${context.pain}, measured across ${context.industry}.`,
+};
+
+function buildAngles(context, goal) {
   return [
     `The ${titleCase(context.outcome)} Playbook: How Top Teams Win`,
-    `Still fighting ${context.pain}? Here is the faster path to ${context.outcomeAlt}.`,
+    GOAL_ANGLES[goal](context),
     `${titleCase(context.differentiator)} for ${titleCase(context.role)} in ${titleCase(context.industry)}`,
   ];
 }
