@@ -81,6 +81,9 @@ export const config = {
     requestTimeoutMs: int(process.env.SCRAPE_TIMEOUT_MS, 15000),
     maxResponseBytes: int(process.env.MAX_RESPONSE_BYTES, 2_500_000),
     respectRobotsTxt: bool(process.env.RESPECT_ROBOTS_TXT, true),
+    // Crawling private addresses is refused in production to prevent SSRF; local
+    // development allows it so a fixture site on 127.0.0.1 can be analysed.
+    allowPrivateTargets: bool(process.env.ALLOW_PRIVATE_TARGETS, env !== 'production'),
     userAgent:
       process.env.SCRAPE_USER_AGENT ??
       'ConvertBot/1.0 (+https://convert.app/bot; landing-page keyword research)',

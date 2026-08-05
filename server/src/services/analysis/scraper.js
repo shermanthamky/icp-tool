@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import config from '../../config.js';
 import { createRobotsChecker } from './robots.js';
+import { assertAllowedTarget, BlockedTargetError } from './net-guard.js';
 import { normalizeWhitespace } from './text.js';
 
 /** Paths prioritised when choosing which linked pages to crawl (section 2.3). */
@@ -53,6 +54,16 @@ export class ScrapeError extends Error {
 export async function fetchDocument(url, { fetchImpl = fetch, settings = config.analysis } = {}) {
   let current = url;
   for (let hop = 0; hop <= settings.maxRedirects; hop += 1) {
+    // Re-checked on every hop: a redirect must not be able to reach an internal host.
+    try {
+      await assertAllowedTarget(current, { allowPrivate: settings.allowPrivateTargets });
+    } catch (error) {
+      if (error instanceof BlockedTargetError) {
+        throw new ScrapeError(error.message, { code: 'blocked_target' });
+      }
+      throw error;
+    }
+
     let response;
     try {
       response = await fetchImpl(current, {

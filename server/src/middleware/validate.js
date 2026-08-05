@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import config from '../config.js';
 import { ApiError } from '../lib/errors.js';
 import { GOALS } from '../services/copy.js';
 
@@ -70,7 +71,10 @@ export const httpUrl = trimmed(
       try {
         const parsed = new URL(value);
         // Section 2.8: HTTP/HTTPS only, and the host must look like a domain.
-        return /^https?:$/.test(parsed.protocol) && /\./.test(parsed.hostname);
+        if (!/^https?:$/.test(parsed.protocol)) return false;
+        if (/\./.test(parsed.hostname)) return true;
+        // Dotless hosts such as "localhost" are only useful for local fixtures.
+        return config.analysis.allowPrivateTargets;
       } catch {
         return false;
       }
