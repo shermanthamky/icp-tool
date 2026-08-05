@@ -147,10 +147,12 @@ where `details` is a list of `{ field, message }` for form-level display.
    relevance = (heading×3 + meta×2 + body×1 + social×0.8) ÷ corpus_terms × 100
    ```
 
-   normalised so the strongest term scores 100. Two refinements keep the output usable:
-   a phrase-length boost favours actionable phrases over bare words, and a sub-phrase is
-   dropped when it never occurs outside a longer phrase ("manual" inside "manual
-   reporting"). The customer's own brand tokens are excluded.
+   normalised so the strongest term scores 100. Three refinements keep the output usable on
+   real sites: term frequency is **sublinear per page**, so a directory repeating one alt
+   text a thousand times cannot consume the whole scale; a **phrase-length boost** favours
+   actionable phrases over bare words; and a **sub-phrase is dropped** when it never occurs
+   outside a longer phrase ("manual" inside "manual reporting"). Brand tokens and page
+   furniture (avatar, favicon, thumbnail, …) are excluded.
 5. **Theme classification** — lexicon and suffix rules assign each keyword to one of the six
    themes. Unmatched keywords are excluded; a theme below the five-keyword floor is
    backfilled so the dashboard never renders empty.

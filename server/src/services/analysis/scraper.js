@@ -340,11 +340,17 @@ export async function crawlSite(startUrl, options = {}) {
   return { pages: [home.page, ...linked.pages], errors: linked.errors, homeUrl: home.homeUrl };
 }
 
-/** Falls back to the hostname when a site exposes no usable title. */
+/**
+ * Falls back to the hostname when a site exposes no usable title.
+ *
+ * Titles are usually "<tagline> | <Brand>", so the shortest separated segment is
+ * the brand. Hyphens are not separators here: they appear inside words such as
+ * "privacy-friendly" far more often than they divide a title.
+ */
 export function inferCompanyName(pages, url) {
   const title = pages[0]?.title ?? '';
   const cleaned = title
-    .split(/[|\u2013\u2014\-:·•]/)
+    .split(/[|\u2013\u2014:·•]|\s+[-–]\s+/)
     .map((part) => normalizeWhitespace(part))
     .filter(Boolean)
     .sort((a, b) => a.length - b.length)[0];

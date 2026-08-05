@@ -74,7 +74,8 @@ export function normalizeTerm(value) {
   return normalizeWhitespace(value)
     .toLowerCase()
     .replace(/[’']s\b/g, '')
-    .replace(/[^a-z0-9+&/\- ]/g, ' ')
+    // A slash separates ideas rather than joining them ("dev/https" is not a term).
+    .replace(/[^a-z0-9+&\- ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

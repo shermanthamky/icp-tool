@@ -56,7 +56,33 @@ test('relevance weights headings above body copy and normalises to 100', () => {
   assert.ok(keywords.every((keyword) => keyword.relevance <= 100 && keyword.relevance >= 0));
 
   const body = keywords.find((keyword) => keyword.text === 'manual reporting');
-  assert.equal(body.relevance, 66.7, 'body weight is a third of heading weight, per mention');
+  assert.ok(body.relevance < 100 && body.relevance > 40, 'body copy still scores, but lower');
+});
+
+test('repetition on one page cannot dominate the whole scale', () => {
+  const { keywords } = extractKeywords([
+    doc({
+      headings: ['conversion analytics'],
+      // A directory page that repeats one phrase hundreds of times.
+      body: Array.from({ length: 400 }, () => 'partner directory listing'),
+    }),
+  ]);
+  const heading = keywords.find((keyword) => keyword.text === 'conversion analytics');
+  const repeated = keywords.find((keyword) => keyword.text === 'partner directory listing');
+  assert.equal(repeated.frequency, 400, 'the raw count is still reported');
+  assert.ok(
+    heading.relevance > 20,
+    `a heading term keeps a meaningful score (got ${heading.relevance})`,
+  );
+});
+
+test('page furniture is excluded from the keyword set', () => {
+  const { keywords } = extractKeywords([
+    doc({ body: ['indieweb avatar', 'indieweb-avatar', 'favicon image', 'conversion analytics'] }),
+  ]);
+  const texts = keywords.map((keyword) => keyword.text);
+  assert.ok(texts.includes('conversion analytics'));
+  assert.ok(!texts.some((text) => /avatar|favicon|image/.test(text)), 'alt-text noise is dropped');
 });
 
 test('keyword frequency counts every mention and records a source', () => {
@@ -223,6 +249,13 @@ test('company name is inferred from the page title', () => {
   const page = extractPageContent(PAGES['/'], 'https://northwind.test/');
   assert.equal(inferCompanyName([page], 'https://northwind.test/'), 'Northwind Analytics');
   assert.equal(inferCompanyName([], 'https://acme-corp.io/'), 'Acme-corp');
+
+  // A hyphen inside a word must not be treated as a title separator.
+  const hyphenated = {
+    title: 'Simple, privacy-friendly analytics alternative | Plausible Analytics',
+    sections: {},
+  };
+  assert.equal(inferCompanyName([hyphenated], 'https://plausible.io/'), 'Plausible Analytics');
 });
 
 test('social helpers detect auth walls and parse handles', () => {

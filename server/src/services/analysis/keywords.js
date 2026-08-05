@@ -25,6 +25,29 @@ const SECTION_TO_BUCKET = {
 const PHRASE_LENGTH_BOOST = 0.35;
 
 /**
+ * Sublinear term frequency, applied per page and per position bucket.
+ *
+ * The handoff's formula sums raw counts, which real sites break: a directory page
+ * repeating "avatar" in a thousand image alt attributes buried every genuine
+ * message. Diminishing returns keep the ranking and the position weights intact
+ * while stopping one repeated element from consuming the whole 0–100 scale.
+ */
+function dampen(count) {
+  return count > 0 ? 1 + Math.log(count) : 0;
+}
+
+/**
+ * Page furniture that survives text extraction but is never a keyword a marketer
+ * would target. Mostly image alt text and asset naming.
+ */
+const BOILERPLATE_TERMS = new Set([
+  'alt', 'avatar', 'avatars', 'banner', 'breadcrumb', 'button', 'caption', 'div', 'favicon',
+  'gif', 'href', 'icon', 'icons', 'image', 'images', 'img', 'jpeg', 'jpg', 'logo', 'logos',
+  'newsletter', 'pagination', 'permalink', 'placeholder', 'png', 'rss', 'screenshot', 'sidebar',
+  'span', 'subscribe', 'svg', 'thumbnail', 'url', 'urls', 'webp',
+]);
+
+/**
  * Words that often appear in a company name but are still legitimate keywords, so
  * they are never treated as brand tokens.
  */
@@ -71,7 +94,7 @@ export function brandTokens({ companyName, url } = {}) {
  * @returns {{keywords: Array<{text: string, relevance: number, frequency: number, source: string, buckets: object, sources: object}>, totalTerms: number}}
  */
 export function extractKeywords(documents, { minFrequency = 1, brand = new Set() } = {}) {
-  /** @type {Map<string, {display: string, buckets: object, frequency: number, sources: Map<string, number>, variants: Map<string, number>}>} */
+  /** @type {Map<string, {frequency: number, sources: Map<string, number>, variants: Map<string, number>, perDoc: Map<string, object>}>} */
   const terms = new Map();
   let totalTerms = 0;
 
@@ -83,18 +106,23 @@ export function extractKeywords(documents, { minFrequency = 1, brand = new Set()
         for (const phrase of extractCandidatePhrases(entry)) {
           const key = canonicalizeTerm(phrase);
           if (containsBrandToken(key, brand)) continue;
+          if (isBoilerplate(key)) continue;
           let record = terms.get(key);
           if (!record) {
             record = {
-              display: phrase,
-              buckets: emptyCounts(),
               frequency: 0,
               sources: new Map(),
               variants: new Map(),
+              perDoc: new Map(),
             };
             terms.set(key, record);
           }
-          record.buckets[bucket] += 1;
+          let docCounts = record.perDoc.get(doc.label);
+          if (!docCounts) {
+            docCounts = emptyCounts();
+            record.perDoc.set(doc.label, docCounts);
+          }
+          docCounts[bucket] += 1;
           record.frequency += 1;
           record.sources.set(doc.label, (record.sources.get(doc.label) ?? 0) + 1);
           record.variants.set(phrase, (record.variants.get(phrase) ?? 0) + 1);
@@ -118,11 +146,15 @@ export function extractKeywords(documents, { minFrequency = 1, brand = new Set()
     if (exclusive <= 0) continue;
     const exclusivityRatio = exclusive / record.frequency;
 
-    const weighted =
-      record.buckets.heading * POSITION_WEIGHTS.heading +
-      record.buckets.meta * POSITION_WEIGHTS.meta +
-      record.buckets.body * POSITION_WEIGHTS.body +
-      record.buckets.social * POSITION_WEIGHTS.social;
+    const buckets = emptyCounts();
+    let weighted = 0;
+    for (const counts of record.perDoc.values()) {
+      for (const [bucket, weight] of Object.entries(POSITION_WEIGHTS)) {
+        buckets[bucket] += counts[bucket];
+        weighted += dampen(counts[bucket]) * weight;
+      }
+    }
+
     const lengthBoost = 1 + PHRASE_LENGTH_BOOST * (key.split(' ').length - 1);
     const raw = ((weighted * exclusivityRatio * lengthBoost) / totalTerms) * 100;
 
@@ -131,7 +163,7 @@ export function extractKeywords(documents, { minFrequency = 1, brand = new Set()
       text: mostCommonVariant(record.variants),
       rawRelevance: raw,
       frequency: record.frequency,
-      buckets: { ...record.buckets },
+      buckets,
       source: dominantSource(record.sources),
       sources: Object.fromEntries(record.sources),
     });
@@ -158,6 +190,11 @@ export function extractKeywords(documents, { minFrequency = 1, brand = new Set()
 function containsBrandToken(key, brand) {
   if (brand.size === 0) return false;
   return key.split(' ').some((word) => brand.has(word));
+}
+
+function isBoilerplate(key) {
+  // Hyphenated compounds are split too, so "indieweb-avatar" is caught.
+  return key.split(/[\s-]+/).some((word) => BOILERPLATE_TERMS.has(word));
 }
 
 /**
