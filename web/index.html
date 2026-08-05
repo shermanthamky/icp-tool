@@ -6,6 +6,7 @@
 <title>Convert — Turn customer messaging into landing-page keywords</title>
 <meta name="description" content="Convert analyses a customer's website and social presence and returns a keyword dashboard, messaging insights, and landing-page copy angles in minutes.">
 
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23D4FF3F'/%3E%3Cpath d='M17.8 4 8 18.2h5.6L12.9 28l9.8-14.2h-5.6z' fill='%2312140A'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
@@ -1432,11 +1433,55 @@
 
   function applyFieldErrors(form, details) {
     clearFieldErrors(form);
-    let unmapped = [];
+    const unmapped = [];
     for (const detail of details) {
       if (!setFieldError(form, detail.field, detail.message)) unmapped.push(detail.message);
     }
     return unmapped;
+  }
+
+  const LINKEDIN_PATTERN = /^https?:\/\/(www\.)?linkedin\.com\/company\/.+/i;
+  const TWITTER_PATTERN = /^https?:\/\/(www\.)?(x\.com|twitter\.com)\/.+/i;
+
+  function isHttpUrl(value) {
+    try {
+      const parsed = new URL(value);
+      return /^https?:$/.test(parsed.protocol) && parsed.hostname.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Mirrors the server rules so the whole form is checked in one pass; the server
+   * remains the authority and its field errors render through the same helpers.
+   */
+  function validateSourceFields({ name, url, linkedin, twitter, consent }) {
+    const errors = [];
+    if (name !== undefined && !name) {
+      errors.push({ field: 'name', message: 'Give this project a name' });
+    }
+    if (!url) {
+      errors.push({ field: 'url', message: 'Enter the customer website to analyse' });
+    } else if (!isHttpUrl(url)) {
+      errors.push({ field: 'url', message: 'Enter a valid http(s) URL, for example https://example.com' });
+    }
+    if (linkedin && !LINKEDIN_PATTERN.test(linkedin)) {
+      errors.push({
+        field: 'linkedin',
+        message: 'LinkedIn URL must look like https://linkedin.com/company/your-company',
+      });
+    }
+    if (twitter && !TWITTER_PATTERN.test(twitter)) {
+      errors.push({ field: 'twitter', message: 'X/Twitter URL must look like https://x.com/your-handle' });
+    }
+    if (consent === false) {
+      errors.push({
+        field: 'privacyConsent',
+        message: 'Please confirm you have permission to analyze these sources',
+      });
+    }
+    return errors;
   }
 
   /* ======================================================================
@@ -1969,8 +2014,9 @@
     if (linkedin) payload.linkedin = linkedin;
     if (twitter) payload.twitter = twitter;
 
-    if (!payload.url) {
-      setFieldError(form, 'url', 'Enter the customer website to analyse');
+    const errors = validateSourceFields({ url: payload.url, linkedin, twitter });
+    if (errors.length > 0) {
+      applyFieldErrors(form, errors);
       return;
     }
 
@@ -2188,10 +2234,15 @@
     if (linkedin) payload.linkedin = linkedin;
     if (twitter) payload.twitter = twitter;
 
-    if (!payload.name) return void setFieldError(form, 'name', 'Give this project a name');
-    if (!payload.url) return void setFieldError(form, 'url', 'Enter the customer website');
-    if (!payload.privacyConsent) {
-      setFieldError(form, 'privacyConsent', 'Please confirm you have permission to analyze these sources');
+    const errors = validateSourceFields({
+      name: payload.name,
+      url: payload.url,
+      linkedin,
+      twitter,
+      consent: payload.privacyConsent,
+    });
+    if (errors.length > 0) {
+      applyFieldErrors(form, errors);
       return;
     }
 
@@ -2412,6 +2463,17 @@
       twitter: $('#edit-twitter').value.trim() || null,
     };
     const url = $('#edit-url').value.trim();
+
+    const errors = validateSourceFields({
+      name: patch.name,
+      url,
+      linkedin: patch.linkedin ?? '',
+      twitter: patch.twitter ?? '',
+    });
+    if (errors.length > 0) {
+      applyFieldErrors(form, errors);
+      return;
+    }
 
     try {
       await api(`/projects/${APP.currentProjectId}`, { method: 'PUT', body: patch });

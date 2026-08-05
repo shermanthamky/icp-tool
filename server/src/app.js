@@ -81,6 +81,12 @@ export async function createApp({ db = createDb(), tracker = progressTracker, an
 
   app.use(express.static(config.webDir, { extensions: ['html'], maxAge: config.isTest ? 0 : '5m' }));
 
+  // The page carries an inline SVG icon; answer icon probes rather than letting
+  // them fall through to the SPA shell.
+  app.get(['/favicon.ico', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png'], (_req, res) => {
+    res.status(204).end();
+  });
+
   app.use(notFoundHandler);
   app.use((req, res) => {
     // Unknown non-API path: hand back the SPA shell.
