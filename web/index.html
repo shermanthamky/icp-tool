@@ -98,6 +98,13 @@
     background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 14px;
+    /* Grid and flex items default to min-width:auto, which would let a chart
+       canvas hold the column open wider than a phone viewport. */
+    min-width: 0;
+  }
+
+  canvas {
+    max-width: 100%;
   }
 
   .card-hover { transition: background 160ms ease, border-color 160ms ease, transform 160ms ease; }
