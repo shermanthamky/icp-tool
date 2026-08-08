@@ -266,6 +266,79 @@ await step('copy recommendations change with the campaign goal', async () => {
   await page.waitForFunction(() => document.querySelector('#toasts .toast'), { timeout: 5000 });
 });
 
+await step('edited copy persists when the copy page is reopened', async () => {
+  const editedHeadline = 'A browser-edited headline that persists';
+  await page.click('[data-action="edit-copy"]');
+  await page.waitForSelector('#copy-editor');
+  await page.$eval(
+    '#copy-edit-headlines',
+    (input, headline) => {
+      const lines = input.value.split(/\r?\n/);
+      lines[0] = headline;
+      input.value = lines.join('\n');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    editedHeadline,
+  );
+  await page.click('#copy-editor button[type="submit"]');
+  await page.waitForFunction(
+    (headline) =>
+      [...document.querySelectorAll('#copy-sections .copy-block span')].some(
+        (node) => node.textContent.trim() === headline,
+      ),
+    { timeout: 20000 },
+    editedHeadline,
+  );
+
+  await page.click('#copy-content [data-action="show-page"][data-page="keywords"]');
+  await page.waitForSelector('.app-page[data-page="keywords"]:not([hidden])');
+  await page.click('#keywords-content [data-action="show-page"][data-page="copy"]');
+  await page.waitForSelector('.app-page[data-page="copy"]:not([hidden])');
+  await page.waitForFunction(
+    (headline) =>
+      [...document.querySelectorAll('#copy-sections .copy-block span')].some(
+        (node) => node.textContent.trim() === headline,
+      ),
+    { timeout: 20000 },
+    editedHeadline,
+  );
+  if (!(await text('#copy-status')).includes('Saved edits')) {
+    throw new Error('saved edit status is missing');
+  }
+});
+
+await step('a share link opens a read-only report in a fresh page', async () => {
+  await page.click('#copy-content [data-action="show-page"][data-page="keywords"]');
+  await page.waitForSelector('.app-page[data-page="keywords"]:not([hidden])');
+  await page.click('[data-action="share-report"]');
+  await page.waitForFunction(
+    () => Boolean(document.querySelector('[data-action="share-report"]').dataset.sharePath),
+    { timeout: 10000 },
+  );
+  const sharePath = await page.$eval(
+    '[data-action="share-report"]',
+    (button) => button.dataset.sharePath,
+  );
+
+  const sharedPage = await browser.newPage();
+  sharedPage.on('console', (message) => logs.push(`[shared:${message.type()}] ${message.text()}`));
+  sharedPage.on('pageerror', (error) => logs.push(`[shared:pageerror] ${error.message}`));
+  sharedPage.on('requestfailed', (request) =>
+    logs.push(`[shared:requestfailed] ${request.url()} ${request.failure()?.errorText}`),
+  );
+  await sharedPage.goto(`${APP}${sharePath}`, { waitUntil: 'networkidle2' });
+  await sharedPage.waitForSelector('#shared-report:not([hidden])', { timeout: 20000 });
+  const banner = await sharedPage.$eval('#view-share', (node) => node.textContent);
+  if (!/read-only shared report/i.test(banner)) throw new Error('read-only banner is missing');
+  if ((await sharedPage.$$eval('#shared-themes .card', (nodes) => nodes.length)) !== 6) {
+    throw new Error('shared keyword dashboard is incomplete');
+  }
+  if ((await sharedPage.$$eval('#shared-copy .card', (nodes) => nodes.length)) < 6) {
+    throw new Error('shared copy recommendations are incomplete');
+  }
+  await sharedPage.close();
+});
+
 await step('exports download with attachment headers', async () => {
   const files = await page.evaluate(async () => {
     const token = localStorage.getItem('convert_token');

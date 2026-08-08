@@ -46,7 +46,7 @@ enforces ownership in every query regardless.
 ### Tests
 
 ```bash
-npm test                        # 57 tests against SQLite
+npm test                        # 64 tests against SQLite
 npm run test:postgres           # the same tests against PostgreSQL
 ```
 
@@ -72,6 +72,7 @@ Every value has a working default; only `JWT_SECRET` is mandatory in production.
 | `GUEST_ANALYSES_PER_HOUR` | `5` | Guest rate limit, per IP |
 | `USER_ANALYSES_PER_HOUR` | `20` | Analysis rate limit, per user |
 | `AUTH_ATTEMPTS_PER_HOUR` | `60` | Login/signup rate limit, per IP |
+| `SHARED_REPORTS_PER_HOUR` | `120` | Public shared-report reads per IP |
 | `MAX_CONCURRENT_ANALYSES` | `10` | Server-wide analysis concurrency |
 | `MAX_ADDITIONAL_PAGES` | `5` | Linked pages crawled beyond the homepage |
 | `MAX_REDIRECTS` | `5` | Redirect hops per request |
@@ -111,9 +112,16 @@ where `details` is a list of `{ field, message }` for form-level display.
 | `GET` | `/projects/:id/status` | Progress snapshot for polling |
 | `GET` | `/projects/:id/progress/stream` | SSE progress (`?access_token=` for `EventSource`) |
 | `POST` | `/projects/:id/analyze` | Re-run analysis, optionally overriding the sources |
-| `GET` | `/projects/:id/copy?goal=` | Copy recommendations for a campaign goal |
+| `GET` | `/projects/:id/copy?goal=` | Generated or saved copy for a goal; includes `edited` and `stale` |
+| `PUT` | `/projects/:id/copy?goal=` | Save an edited copy set for one campaign goal |
+| `DELETE` | `/projects/:id/copy?goal=` | Discard saved copy and return to generated recommendations |
+| `PATCH` | `/projects/:id/themes` | Save all six edited keyword themes as `{ themes }` |
+| `DELETE` | `/projects/:id/themes` | Discard keyword edits and restore the analysed themes |
+| `POST` | `/projects/:id/share` | Create or return the project's share link |
+| `DELETE` | `/projects/:id/share` | Revoke the project's share link |
 | `GET` | `/projects/:id/export/csv` | Keyword CSV download |
 | `GET` | `/projects/:id/export/report?goal=` | Copy report download |
+| `GET` | `/shared/:token` | Public read-only report; rate limited and unauthenticated |
 | `POST` | `/guest/analyze` | Analysis without an account (rate limited per IP) |
 | `GET` | `/health`, `/meta` | Service status and design-system metadata |
 
@@ -122,6 +130,21 @@ where `details` is a list of `{ field, message }` for form-level display.
 - `status`: `processing` → `complete` \| `failed` (a failed project keeps `errorMessage`).
 - `goal`: `demo`, `leads`, `purchase`, `awareness`.
 - Themes: `painPoints`, `outcomes`, `features`, `industries`, `audienceRoles`, `differentiators`.
+
+`PUT /projects/:id/copy` accepts `headlines`, `subheads`, `benefits`, `ctas`, and
+`adKeywords` with `angles`, `negatives`, and `{ name, keywords }` clusters. Array
+counts and item lengths are bounded by the API. The public frontend route
+`/share/<token>` renders the corresponding shared report without an account.
+
+### Storage
+
+- `analysis_results` keeps the output from the latest completed analysis.
+- `project_theme_edits` stores a full-theme override, leaving analysed themes available for reset.
+- `project_copy_edits` stores JSON copy overrides by `(project_id, goal)`, including a stale flag.
+- `project_shares` stores one unique, 256-bit random share token per project.
+
+All three edit/share tables cascade when their owning project is deleted. SQLite
+stores JSON as text; PostgreSQL uses JSONB.
 
 ---
 
@@ -161,8 +184,8 @@ where `details` is a list of `{ field, message }` for form-level display.
    selection prefers noun phrases so the text drops cleanly into generated copy. Every
    entry keeps its source page.
 7. **Copy generation** — headlines, subheads, benefits, CTAs, ad clusters, angles, and
-   negatives are produced on demand per goal (`services/copy.js`), so switching goals never
-   shows stale copy.
+   negatives are produced on demand per goal (`services/copy.js`). A saved per-goal user
+   edit replaces that generated response until reset.
 
 Analyses are queued: one at a time per user, bounded server-wide concurrency.
 
@@ -178,7 +201,8 @@ Analyses are queued: one at a time per user, bounded server-wide concurrency.
   link-local, and private ranges before every request *and* on every redirect hop
   (`services/analysis/net-guard.js`). Production refuses private targets;
   `ALLOW_PRIVATE_TARGETS` exists so local fixtures can be analysed.
-- Rate limits on analysis (per user) and guest analysis (per IP), plus auth attempts.
+- Rate limits on analysis (per user), guest analysis and public report reads (per IP),
+  plus auth attempts.
 - Scraped text is escaped before it reaches the DOM.
 - CORS is restricted to `CORS_ORIGINS`; robots.txt is honoured; privacy consent is required
   and recorded before any project analysis runs.
@@ -199,7 +223,7 @@ server/src/
                  progress, runner
     copy.js      goal-specific copy generation
     export.js    CSV and text report
-server/test/     57 tests, fixture customer site
+server/test/     64 tests, fixture customer site
 web/index.html   the whole frontend
 ```
 
@@ -209,8 +233,15 @@ web/index.html   the whole frontend
 
 - **IDs are UUIDs.** The handoff's examples show `usr_`/`proj_` prefixes, but its data model
   specifies UUID columns; IDs are opaque strings to clients either way.
-- **Copy is generated on demand, not stored.** It depends on the goal, and the handoff's
-  discrepancy log resolves this the same way.
+- **Generated copy remains on demand; user edits are stored.** Overrides are scoped by
+  project and goal. Re-running analysis keeps those edits but marks them `stale: true`,
+  because preserving deliberate wording is safer than silently deleting it. Saving the
+  copy again clears the stale flag.
+- **Re-running analysis discards keyword overrides.** Themes are coupled directly to the
+  crawled corpus, so a new analysis starts from its new output.
+- **Share links expose only report data.** Tokens are generated from 32 random bytes and
+  resolve project name, URL, goal, themes, insights, sources, and goal copy. Account
+  identifiers, owner names, and email addresses are never selected for the public payload.
 - **`sources` is an additive field** on the analysis result. The handoff requires source
   attribution for every keyword *and* insight while typing `insights` as string arrays, so
   attribution lives alongside in `sources` and the documented shapes stay unchanged.
