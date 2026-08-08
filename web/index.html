@@ -1,0 +1,3254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert — Turn customer messaging into landing-page keywords</title>
+<meta name="description" content="Convert analyses a customer's website and social presence and returns a keyword dashboard, messaging insights, and landing-page copy angles in minutes.">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23D4FF3F'/%3E%3Cpath d='M17.8 4 8 18.2h5.6L12.9 28l9.8-14.2h-5.6z' fill='%2312140A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+          body: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        },
+      },
+    },
+  };
+</script>
+
+<style>
+  /* Design tokens — handoff section 8. */
+  :root {
+    --bg: #0E0F0C;
+    --bg-soft: #15170F;
+    --bg-card: #1C1E16;
+    --bg-elevated: #232619;
+
+    --cream: #F5F2E8;
+    --cream-dim: #D8D4C5;
+    --muted: #8B8D7E;
+    --muted-dark: #5C5E52;
+
+    --lime: #D4FF3F;
+    --coral: #FF6B47;
+    --amber: #FFB938;
+    --teal: #4ECDC4;
+
+    --border: rgba(245, 242, 232, 0.08);
+    --border-strong: rgba(245, 242, 232, 0.15);
+
+    --theme-pain: #E84855;
+    --theme-outcome: #2DD4A8;
+    --theme-feature: #4DA8DA;
+    --theme-industry: #F0B429;
+    --theme-role: #A78BFA;
+    --theme-diff: #F472B6;
+  }
+
+  * { -webkit-tap-highlight-color: transparent; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--cream);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Numeric weight helpers: Tailwind ships named weights only. */
+  .font-400 { font-weight: 400; }
+  .font-500 { font-weight: 500; }
+  .font-600 { font-weight: 600; }
+  .font-700 { font-weight: 700; }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  ::selection { background: var(--lime); color: #101208; }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: #2C3020; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #3A3F28; }
+
+  /* ---------------------------------------------------------- components */
+
+  .label-eyebrow {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--coral);
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    /* Grid and flex items default to min-width:auto, which would let a chart
+       canvas hold the column open wider than a phone viewport. */
+    min-width: 0;
+  }
+
+  canvas {
+    max-width: 100%;
+  }
+
+  .card-hover { transition: background 160ms ease, border-color 160ms ease, transform 160ms ease; }
+  .card-hover:hover {
+    background: var(--bg-elevated);
+    border-color: var(--border-strong);
+    transform: translateY(-2px);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 10px;
+    font-weight: 600;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    padding: 0.7rem 1.15rem;
+    font-size: 0.9rem;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: filter 140ms ease, background 140ms ease, border-color 140ms ease, color 140ms ease;
+    white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-primary { background: var(--lime); color: #12140A; }
+  .btn-primary:not(:disabled):hover { filter: brightness(1.08); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--cream-dim);
+    border-color: var(--border-strong);
+  }
+  .btn-ghost:not(:disabled):hover { background: var(--bg-elevated); color: var(--cream); }
+
+  .btn-quiet { background: transparent; color: var(--muted); padding: 0.45rem 0.7rem; }
+  .btn-quiet:hover { color: var(--cream); background: var(--bg-elevated); }
+
+  .btn-danger { background: transparent; color: var(--coral); border-color: rgba(255, 107, 71, 0.35); }
+  .btn-danger:hover { background: rgba(255, 107, 71, 0.12); }
+
+  .field-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+
+  .input {
+    width: 100%;
+    background: var(--bg-soft);
+    border: 1px solid var(--border-strong);
+    color: var(--cream);
+    border-radius: 10px;
+    padding: 0.7rem 0.85rem;
+    font-size: 0.925rem;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .input::placeholder { color: var(--muted-dark); }
+  .input:focus {
+    outline: none;
+    border-color: var(--lime);
+    box-shadow: 0 0 0 3px rgba(212, 255, 63, 0.12);
+  }
+  .input[aria-invalid="true"] { border-color: var(--coral); }
+
+  .field-error {
+    display: none;
+    margin-top: 0.35rem;
+    font-size: 0.775rem;
+    color: var(--coral);
+  }
+  .field-error.is-visible { display: block; }
+
+  /* Keyword heat map — handoff section 8.5. */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.8rem;
+    border: 1px solid transparent;
+    cursor: default;
+  }
+  .tag-hot { background: rgba(212, 255, 63, 0.1); border-color: rgba(212, 255, 63, 0.3); color: var(--lime); }
+  .tag-warm { background: rgba(255, 185, 56, 0.1); border-color: rgba(255, 185, 56, 0.3); color: var(--amber); }
+  .tag-cool { background: rgba(78, 205, 196, 0.1); border-color: rgba(78, 205, 196, 0.3); color: var(--teal); }
+  .tag .tag-score { font-size: 0.7rem; opacity: 0.75; font-variant-numeric: tabular-nums; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    color: var(--muted);
+  }
+  .badge-complete { color: var(--lime); border-color: rgba(212, 255, 63, 0.35); background: rgba(212, 255, 63, 0.08); }
+  .badge-processing { color: var(--amber); border-color: rgba(255, 185, 56, 0.35); background: rgba(255, 185, 56, 0.08); }
+  .badge-failed { color: var(--coral); border-color: rgba(255, 107, 71, 0.35); background: rgba(255, 107, 71, 0.08); }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    width: 100%;
+    text-align: left;
+    transition: background 140ms ease, color 140ms ease;
+  }
+  .nav-link:hover { background: var(--bg-elevated); color: var(--cream); }
+  .nav-link.is-active { background: rgba(212, 255, 63, 0.1); color: var(--lime); }
+  .nav-link i { width: 1rem; text-align: center; }
+
+  .goal-option {
+    display: block;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-soft);
+    border-radius: 12px;
+    padding: 0.85rem 0.95rem;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .goal-option:hover { border-color: rgba(212, 255, 63, 0.4); }
+  .goal-option input { position: absolute; opacity: 0; pointer-events: none; }
+  .goal-option:has(input:checked) {
+    border-color: var(--lime);
+    background: rgba(212, 255, 63, 0.07);
+  }
+  .goal-option:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(212, 255, 63, 0.18); }
+
+  .goal-tab {
+    padding: 0.5rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    cursor: pointer;
+    transition: all 140ms ease;
+  }
+  .goal-tab:hover { color: var(--cream); border-color: var(--border-strong); }
+  .goal-tab.is-active { background: var(--lime); border-color: var(--lime); color: #12140A; }
+
+  .step-row { display: flex; align-items: center; gap: 0.85rem; padding: 0.6rem 0; }
+  .step-dot {
+    width: 1.55rem; height: 1.55rem; flex: none;
+    border-radius: 999px;
+    display: grid; place-items: center;
+    font-size: 0.7rem;
+    border: 1px solid var(--border-strong);
+    color: var(--muted-dark);
+    background: var(--bg-soft);
+  }
+  .step-row[data-status="in_progress"] .step-dot { border-color: var(--amber); color: var(--amber); }
+  .step-row[data-status="complete"] .step-dot { border-color: var(--lime); color: var(--lime); background: rgba(212, 255, 63, 0.1); }
+  .step-row[data-status="failed"] .step-dot { border-color: var(--coral); color: var(--coral); }
+  .step-row[data-status="pending"] .step-label { color: var(--muted-dark); }
+  .step-row[data-status="in_progress"] .step-label { color: var(--cream); }
+  .step-row[data-status="complete"] .step-label { color: var(--cream-dim); }
+
+  .progress-track { height: 6px; border-radius: 999px; background: var(--bg-elevated); overflow: hidden; }
+  .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--teal), var(--lime));
+    transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .copy-block {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .copy-block:hover { border-color: var(--border-strong); }
+
+  .locked-preview { position: relative; }
+  .locked-preview > .locked-content { filter: blur(6px); opacity: 0.5; pointer-events: none; user-select: none; }
+  .locked-overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 1rem; }
+
+  .fade-up { animation: fadeUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .spin { animation: spin 900ms linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .pulse-dot { animation: pulseDot 1.4s ease-in-out infinite; }
+  @keyframes pulseDot { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+  .grain {
+    background-image: radial-gradient(rgba(245, 242, 232, 0.045) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    max-width: 22rem;
+    animation: fadeUp 240ms ease both;
+  }
+
+  [hidden] { display: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+
+<body class="min-h-screen">
+
+<!-- ==========================================================================
+     LANDING VIEW — marketing page with guest analysis
+     ========================================================================== -->
+<div id="view-landing">
+
+  <header class="sticky top-0 z-40 border-b border-[var(--border)] bg-[rgba(14,15,12,0.88)] backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+      <a href="#top" class="flex items-center gap-2.5">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-[var(--lime)] text-[#12140A]">
+          <i class="fa-solid fa-bolt text-sm"></i>
+        </span>
+        <span class="font-display text-lg font-700 tracking-tight">Convert</span>
+      </a>
+      <nav class="hidden items-center gap-7 text-sm text-[var(--muted)] md:flex">
+        <a class="transition-colors hover:text-[var(--cream)]" href="#how">How it works</a>
+        <a class="transition-colors hover:text-[var(--cream)]" href="#features">Features</a>
+        <a class="transition-colors hover:text-[var(--cream)]" href="#pricing">Pricing</a>
+      </nav>
+      <div class="flex items-center gap-2">
+        <button class="btn btn-quiet" data-action="open-auth" data-mode="login">Log in</button>
+        <button class="btn btn-primary" data-action="open-auth" data-mode="signup">Start free</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero + guest analysis form -->
+  <section id="top" class="grain border-b border-[var(--border)]">
+    <div class="mx-auto max-w-6xl px-5 py-16 md:py-24">
+      <div class="grid items-start gap-12 lg:grid-cols-[1.05fr_0.95fr]">
+        <div class="fade-up">
+          <p class="label-eyebrow">Landing page keyword intelligence</p>
+          <h1 class="mt-4 text-4xl font-700 leading-[1.05] md:text-6xl">
+            Turn your best customers' messaging into
+            <span class="text-[var(--lime)]">landing-page keywords</span>
+          </h1>
+          <p class="mt-5 max-w-xl text-lg leading-relaxed text-[var(--cream-dim)]">
+            Convert reads a customer's website and social presence, then hands back the keyword
+            themes, audience language, and copy angles you need to rewrite a landing page and plan
+            Google Ads — in minutes, not weeks.
+          </p>
+          <ul class="mt-7 grid gap-3 text-sm text-[var(--cream-dim)] sm:grid-cols-2">
+            <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-[var(--lime)]"></i> Keyword themes, ranked by relevance</li>
+            <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-[var(--lime)]"></i> Pain points and proof language</li>
+            <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-[var(--lime)]"></i> Hero, benefit, and CTA copy</li>
+            <li class="flex items-center gap-2.5"><i class="fa-solid fa-check text-[var(--lime)]"></i> Ad clusters and negative keywords</li>
+          </ul>
+        </div>
+
+        <div class="card fade-up p-6 md:p-7">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-xl font-600">Analyse a site free</h2>
+            <span class="badge">No account needed</span>
+          </div>
+          <p class="mt-2 text-sm text-[var(--muted)]">
+            Run a live analysis right now. Copy recommendations unlock when you create an account.
+          </p>
+
+          <form id="guest-form" class="mt-5 space-y-4" novalidate>
+            <div>
+              <label class="field-label" for="guest-url">Customer website</label>
+              <input class="input" id="guest-url" name="url" type="url" inputmode="url"
+                     placeholder="https://yourcustomer.com" required>
+              <p class="field-error" data-error-for="guest-url"></p>
+            </div>
+
+            <details class="rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] px-3.5 py-3">
+              <summary class="cursor-pointer text-sm text-[var(--cream-dim)]">
+                Add social profiles <span class="text-[var(--muted-dark)]">(optional)</span>
+              </summary>
+              <div class="mt-3 space-y-3">
+                <div>
+                  <label class="field-label" for="guest-linkedin"><i class="fa-brands fa-linkedin"></i> LinkedIn company page</label>
+                  <input class="input" id="guest-linkedin" name="linkedin" type="url"
+                         placeholder="https://linkedin.com/company/acme">
+                  <p class="field-error" data-error-for="guest-linkedin"></p>
+                </div>
+                <div>
+                  <label class="field-label" for="guest-twitter"><i class="fa-brands fa-x-twitter"></i> X / Twitter profile</label>
+                  <input class="input" id="guest-twitter" name="twitter" type="url"
+                         placeholder="https://x.com/acme">
+                  <p class="field-error" data-error-for="guest-twitter"></p>
+                </div>
+              </div>
+            </details>
+
+            <div>
+              <span class="field-label">Campaign goal</span>
+              <div class="grid gap-2 sm:grid-cols-2" data-goal-group="guest"></div>
+            </div>
+
+            <button class="btn btn-primary w-full" type="submit" id="guest-submit">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Run free analysis
+            </button>
+            <p class="text-xs leading-relaxed text-[var(--muted-dark)]">
+              Only publicly available pages are read. Analyse sources you own or have permission to
+              review. Guest analyses are limited per IP address and are not saved.
+            </p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Guest results -->
+  <section id="guest-results" class="border-b border-[var(--border)]" hidden>
+    <div class="mx-auto max-w-6xl px-5 py-14">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="label-eyebrow">Live analysis</p>
+          <h2 class="mt-3 font-display text-3xl font-700" id="guest-result-name">Results</h2>
+          <p class="mt-1.5 text-sm text-[var(--muted)]" id="guest-result-meta"></p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-ghost" data-action="guest-export-csv">
+            <i class="fa-solid fa-file-csv"></i> Export CSV
+          </button>
+          <button class="btn btn-primary" data-action="open-auth" data-mode="signup">
+            <i class="fa-solid fa-lock-open"></i> Unlock full report
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="guest-summary"></div>
+
+      <div class="mt-6 grid gap-5 lg:grid-cols-2">
+        <div class="card p-5">
+          <h3 class="font-display text-base font-600">Theme strength</h3>
+          <p class="mt-1 text-xs text-[var(--muted)]">Average keyword relevance per theme</p>
+          <div class="mt-4 h-[280px]"><canvas id="guest-radar"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <h3 class="font-display text-base font-600">Priority keywords</h3>
+          <p class="mt-1 text-xs text-[var(--muted)]">Top 10 terms by relevance score</p>
+          <div class="mt-4 h-[280px]"><canvas id="guest-bar"></canvas></div>
+        </div>
+      </div>
+
+      <div class="mt-6 grid gap-5 lg:grid-cols-2" id="guest-themes"></div>
+
+      <div class="mt-6 grid gap-5 lg:grid-cols-2" id="guest-insights"></div>
+
+      <div class="locked-preview card mt-6 overflow-hidden">
+        <div class="locked-content p-6">
+          <h3 class="font-display text-xl font-600">Landing page copy recommendations</h3>
+          <div class="mt-4 space-y-3">
+            <div class="copy-block"><span>Stop losing revenue to slow onboarding</span></div>
+            <div class="copy-block"><span>Faster activation starts here</span></div>
+            <div class="copy-block"><span>The developer-first platform built for growth</span></div>
+            <div class="copy-block"><span>Book a demo · Start free trial · See it in action</span></div>
+          </div>
+        </div>
+        <div class="locked-overlay">
+          <div>
+            <span class="grid h-11 w-11 place-items-center rounded-full bg-[rgba(212,255,63,0.12)] text-[var(--lime)] mx-auto">
+              <i class="fa-solid fa-lock"></i>
+            </span>
+            <h3 class="mt-3 font-display text-xl font-600">Copy recommendations are account-only</h3>
+            <p class="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
+              Create a free account to generate headlines, subheads, benefits, CTAs, and Google Ads
+              angles from this analysis. We will save this report to your workspace.
+            </p>
+            <button class="btn btn-primary mt-4" data-action="open-auth" data-mode="signup">
+              <i class="fa-solid fa-arrow-right"></i> Create free account
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Problem -->
+  <section class="border-b border-[var(--border)]">
+    <div class="mx-auto max-w-6xl px-5 py-16">
+      <p class="label-eyebrow">The problem</p>
+      <h2 class="mt-3 max-w-2xl font-display text-3xl font-700 md:text-4xl">
+        Rewriting landing page copy is guesswork, and paid ads make guessing expensive
+      </h2>
+      <div class="mt-9 grid gap-4 md:grid-cols-3">
+        <div class="card p-6">
+          <span class="font-display text-3xl font-700 text-[var(--muted-dark)]">01</span>
+          <h3 class="mt-3 font-display text-lg font-600">Endless copy re-editing</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Marketers rewrite hero copy again and again to attract an ideal customer profile, with no
+            evidence about which language actually resonates.
+          </p>
+        </div>
+        <div class="card p-6">
+          <span class="font-display text-3xl font-700 text-[var(--muted-dark)]">02</span>
+          <h3 class="mt-3 font-display text-lg font-600">Cumbersome ad research</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Building Google Ads keyword lists by hand takes hours per campaign and still misses the
+            words customers use to describe their problem.
+          </p>
+        </div>
+        <div class="card p-6">
+          <span class="font-display text-3xl font-700 text-[var(--muted-dark)]">03</span>
+          <h3 class="mt-3 font-display text-lg font-600">Insight trapped in tabs</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            The proof points, differentiators, and audience language are already public — scattered
+            across a website and a few social profiles.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section id="how" class="border-b border-[var(--border)]">
+    <div class="mx-auto max-w-6xl px-5 py-16">
+      <p class="label-eyebrow">How it works</p>
+      <h2 class="mt-3 font-display text-3xl font-700 md:text-4xl">Four steps, one afternoon of work saved</h2>
+      <ol class="mt-10 grid gap-6 md:grid-cols-4">
+        <li>
+          <div class="flex items-center gap-3">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(212,255,63,0.12)] font-display text-sm font-700 text-[var(--lime)]">1</span>
+            <h3 class="font-display text-base font-600">Add sources</h3>
+          </div>
+          <p class="mt-3 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Paste the customer's website plus optional LinkedIn and X profiles.
+          </p>
+        </li>
+        <li>
+          <div class="flex items-center gap-3">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(78,205,196,0.12)] font-display text-sm font-700 text-[var(--teal)]">2</span>
+            <h3 class="font-display text-base font-600">We read the copy</h3>
+          </div>
+          <p class="mt-3 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Convert crawls the homepage and up to five key pages, then ranks the language it finds.
+          </p>
+        </li>
+        <li>
+          <div class="flex items-center gap-3">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(255,185,56,0.12)] font-display text-sm font-700 text-[var(--amber)]">3</span>
+            <h3 class="font-display text-base font-600">Review the dashboard</h3>
+          </div>
+          <p class="mt-3 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Six keyword themes, priority terms, pain points, differentiators, and proof language.
+          </p>
+        </li>
+        <li>
+          <div class="flex items-center gap-3">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-[rgba(255,107,71,0.12)] font-display text-sm font-700 text-[var(--coral)]">4</span>
+            <h3 class="font-display text-base font-600">Ship the copy</h3>
+          </div>
+          <p class="mt-3 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Pick a goal, generate headlines and CTAs, then export CSV or a client-ready report.
+          </p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section id="features" class="border-b border-[var(--border)]">
+    <div class="mx-auto max-w-6xl px-5 py-16">
+      <p class="label-eyebrow">What you get</p>
+      <h2 class="mt-3 font-display text-3xl font-700 md:text-4xl">Research, messaging, and copy direction</h2>
+      <div class="mt-10 grid gap-4 md:grid-cols-3">
+        <div class="card card-hover p-6">
+          <i class="fa-solid fa-layer-group text-xl text-[var(--amber)]"></i>
+          <h3 class="mt-4 font-display text-lg font-600">Six keyword themes</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Pain points, outcomes, features, industries, audience roles, and differentiators — each
+            keyword scored for relevance and frequency.
+          </p>
+        </div>
+        <div class="card card-hover p-6">
+          <i class="fa-solid fa-quote-left text-xl text-[var(--teal)]"></i>
+          <h3 class="mt-4 font-display text-lg font-600">Messaging insights</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            The value propositions, differentiators, and social-proof phrases already working in your
+            customer's own words.
+          </p>
+        </div>
+        <div class="card card-hover p-6">
+          <i class="fa-solid fa-pen-nib text-xl text-[var(--lime)]"></i>
+          <h3 class="mt-4 font-display text-lg font-600">Copy you can paste</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Five headlines, three subheads, four benefits, and four CTAs tuned to demo, lead,
+            purchase, or awareness goals.
+          </p>
+        </div>
+        <div class="card card-hover p-6">
+          <i class="fa-brands fa-google text-xl text-[var(--teal)]"></i>
+          <h3 class="mt-4 font-display text-lg font-600">Google Ads starter kit</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Primary, problem-aware, and solution-aware keyword clusters, message angles, and a
+            negative keyword list.
+          </p>
+        </div>
+        <div class="card card-hover p-6">
+          <i class="fa-solid fa-link text-xl text-[var(--amber)]"></i>
+          <h3 class="mt-4 font-display text-lg font-600">Source attribution</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Every keyword and insight names the page or profile it came from, so you can check the
+            evidence before you publish.
+          </p>
+        </div>
+        <div class="card card-hover p-6">
+          <i class="fa-solid fa-shield-halved text-xl text-[var(--coral)]"></i>
+          <h3 class="mt-4 font-display text-lg font-600">Privacy basics</h3>
+          <p class="mt-2 text-sm leading-relaxed text-[var(--cream-dim)]">
+            Permission confirmation before every analysis, robots.txt respected, and one-click
+            project or account deletion.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section id="pricing" class="border-b border-[var(--border)]">
+    <div class="mx-auto max-w-6xl px-5 py-16">
+      <p class="label-eyebrow">Pricing</p>
+      <h2 class="mt-3 font-display text-3xl font-700 md:text-4xl">Start free, upgrade when it earns its keep</h2>
+      <div class="mt-10 grid gap-4 md:grid-cols-4">
+        <div class="card p-6">
+          <h3 class="font-display text-base font-600">Free trial</h3>
+          <p class="mt-3 font-display text-3xl font-700">$0</p>
+          <p class="mt-1 text-xs text-[var(--muted)]">First-time users</p>
+          <ul class="mt-5 space-y-2 text-sm text-[var(--cream-dim)]">
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>1 saved project</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Keyword dashboard</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Limited exports</li>
+          </ul>
+          <button class="btn btn-ghost mt-6 w-full" data-action="open-auth" data-mode="signup">Start free</button>
+        </div>
+        <div class="card p-6">
+          <h3 class="font-display text-base font-600">Solo</h3>
+          <p class="mt-3 font-display text-3xl font-700">$29<span class="text-sm font-400 text-[var(--muted)]">/mo</span></p>
+          <p class="mt-1 text-xs text-[var(--muted)]">Freelancers and founders</p>
+          <ul class="mt-5 space-y-2 text-sm text-[var(--cream-dim)]">
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>10 projects / month</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Full copy dashboard</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>CSV and report exports</li>
+          </ul>
+          <button class="btn btn-ghost mt-6 w-full" data-action="open-auth" data-mode="signup">Choose Solo</button>
+        </div>
+        <div class="card p-6" style="border-color: rgba(212,255,63,0.35)">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-base font-600">Pro</h3>
+            <span class="badge badge-complete">Popular</span>
+          </div>
+          <p class="mt-3 font-display text-3xl font-700">$99<span class="text-sm font-400 text-[var(--muted)]">/mo</span></p>
+          <p class="mt-1 text-xs text-[var(--muted)]">In-house marketers</p>
+          <ul class="mt-5 space-y-2 text-sm text-[var(--cream-dim)]">
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Unlimited projects</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Saved templates</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Priority analysis queue</li>
+          </ul>
+          <button class="btn btn-primary mt-6 w-full" data-action="open-auth" data-mode="signup">Choose Pro</button>
+        </div>
+        <div class="card p-6">
+          <h3 class="font-display text-base font-600">Agency</h3>
+          <p class="mt-3 font-display text-3xl font-700">$249<span class="text-sm font-400 text-[var(--muted)]">/mo</span></p>
+          <p class="mt-1 text-xs text-[var(--muted)]">Agencies and teams</p>
+          <ul class="mt-5 space-y-2 text-sm text-[var(--cream-dim)]">
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Client workspaces</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>Team members</li>
+            <li><i class="fa-solid fa-check mr-2 text-[var(--lime)]"></i>White-label exports</li>
+          </ul>
+          <button class="btn btn-ghost mt-6 w-full" data-action="open-auth" data-mode="signup">Talk to us</button>
+        </div>
+      </div>
+      <p class="mt-6 text-xs text-[var(--muted-dark)]">
+        V1 has no payment flow: every new account starts on the free plan and limits are configurable
+        server-side.
+      </p>
+    </div>
+  </section>
+
+  <footer class="mx-auto max-w-6xl px-5 py-12">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5">
+        <span class="grid h-7 w-7 place-items-center rounded-lg bg-[var(--lime)] text-[#12140A]">
+          <i class="fa-solid fa-bolt text-xs"></i>
+        </span>
+        <span class="font-display text-base font-600">Convert</span>
+      </div>
+      <p class="text-xs text-[var(--muted-dark)]">
+        Research and messaging only — Convert never publishes to a website or launches ad campaigns.
+      </p>
+    </div>
+  </footer>
+</div>
+
+<!-- ==========================================================================
+     SHARED REPORT VIEW
+     ========================================================================== -->
+<div id="view-share" class="min-h-screen" hidden>
+  <header class="border-b border-[var(--border)] bg-[var(--bg-soft)]">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
+      <a class="flex items-center gap-2.5" href="/">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-[var(--lime)] text-[#12140A]">
+          <i class="fa-solid fa-bolt text-sm"></i>
+        </span>
+        <span class="font-display text-lg font-600">Convert</span>
+      </a>
+      <a class="btn btn-primary" href="/#signup">Create your own report</a>
+    </div>
+  </header>
+  <div class="border-b border-[rgba(212,255,63,0.25)] bg-[rgba(212,255,63,0.08)] px-5 py-3 text-center text-sm text-[var(--lime)]">
+    <i class="fa-solid fa-eye mr-2"></i>Read-only shared report
+  </div>
+  <main class="mx-auto max-w-6xl px-5 py-8">
+    <div id="shared-loading" class="card p-10 text-center text-sm text-[var(--muted)]">
+      <i class="fa-solid fa-circle-notch spin mr-2"></i>Loading shared report…
+    </div>
+    <div id="shared-unavailable" class="card p-10 text-center" hidden>
+      <i class="fa-solid fa-link-slash text-2xl text-[var(--coral)]"></i>
+      <h1 class="mt-4 font-display text-2xl font-700">This link is no longer available</h1>
+      <p class="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
+        The report owner may have revoked it, or the link may be incorrect.
+      </p>
+      <a class="btn btn-primary mt-5" href="/#signup">Create a free report</a>
+    </div>
+    <div id="shared-report" hidden>
+      <p class="label-eyebrow">Keyword and copy report</p>
+      <h1 class="mt-3 font-display text-3xl font-700" id="shared-title">—</h1>
+      <p class="mt-1.5 text-sm text-[var(--muted)]">
+        <a class="underline decoration-dotted hover:text-[var(--cream)]" id="shared-url" target="_blank" rel="noopener noreferrer">—</a>
+        <span id="shared-meta"></span>
+      </p>
+      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="shared-summary"></div>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2">
+        <div class="card p-5">
+          <h2 class="font-display text-base font-600">Theme strength</h2>
+          <div class="mt-4 h-[300px]"><canvas id="shared-radar"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <h2 class="font-display text-base font-600">Priority keywords</h2>
+          <div class="mt-4 h-[300px]"><canvas id="shared-bar"></canvas></div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2" id="shared-themes"></div>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2" id="shared-insights"></div>
+      <div class="mt-6" id="shared-sources"></div>
+      <div class="mt-10 flex items-center gap-3">
+        <span class="h-px flex-1 bg-[var(--border)]"></span>
+        <span class="label-eyebrow">Copy recommendations</span>
+        <span class="h-px flex-1 bg-[var(--border)]"></span>
+      </div>
+      <div class="mt-6 space-y-5" id="shared-copy"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ==========================================================================
+     APP VIEW — authenticated shell
+     ========================================================================== -->
+<div id="view-app" class="min-h-screen lg:flex" hidden>
+
+  <!-- Mobile top bar -->
+  <div class="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--bg-soft)] px-4 lg:hidden">
+    <button class="btn btn-quiet" data-action="toggle-sidebar" aria-label="Open menu">
+      <i class="fa-solid fa-bars"></i>
+    </button>
+    <span class="font-display text-base font-600" id="app-mobile-title">Dashboard</span>
+    <button class="btn btn-quiet" data-action="show-page" data-page="new-analysis" aria-label="New analysis">
+      <i class="fa-solid fa-plus"></i>
+    </button>
+  </div>
+
+  <div id="sidebar-overlay" class="fixed inset-0 z-30 bg-black/60 lg:hidden" hidden data-action="close-sidebar"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar"
+         class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r border-[var(--border)] bg-[var(--bg-soft)] p-4 transition-transform lg:static lg:translate-x-0">
+    <div class="flex items-center justify-between">
+      <button class="flex items-center gap-2.5" data-action="show-page" data-page="dashboard">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-[var(--lime)] text-[#12140A]">
+          <i class="fa-solid fa-bolt text-sm"></i>
+        </span>
+        <span class="font-display text-lg font-700">Convert</span>
+      </button>
+      <button class="btn btn-quiet lg:hidden" data-action="close-sidebar" aria-label="Close menu">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <button class="btn btn-primary mt-6 w-full" data-action="show-page" data-page="new-analysis">
+      <i class="fa-solid fa-plus"></i> New analysis
+    </button>
+
+    <nav class="mt-6 space-y-1">
+      <button class="nav-link" data-nav="dashboard" data-action="show-page" data-page="dashboard">
+        <i class="fa-solid fa-table-columns"></i> Projects
+      </button>
+      <button class="nav-link" data-nav="keywords" data-action="show-page" data-page="keywords">
+        <i class="fa-solid fa-key"></i> Keyword dashboard
+      </button>
+      <button class="nav-link" data-nav="copy" data-action="show-page" data-page="copy">
+        <i class="fa-solid fa-pen-nib"></i> Copy recs
+      </button>
+      <button class="nav-link" data-nav="settings" data-action="show-page" data-page="settings">
+        <i class="fa-solid fa-gear"></i> Settings
+      </button>
+    </nav>
+
+    <div class="mt-6 border-t border-[var(--border)] pt-4">
+      <p class="label-eyebrow" style="color: var(--muted)">Current project</p>
+      <p class="mt-2 truncate text-sm text-[var(--cream-dim)]" id="sidebar-project">None selected</p>
+    </div>
+
+    <div class="mt-auto">
+      <div class="card flex items-center gap-3 p-3">
+        <span class="grid h-9 w-9 flex-none place-items-center rounded-full bg-[var(--bg-elevated)] font-display text-sm font-700 text-[var(--lime)]" id="sidebar-avatar">–</span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-500" id="sidebar-name">—</p>
+          <p class="truncate text-xs text-[var(--muted)]" id="sidebar-email">—</p>
+        </div>
+        <button class="btn btn-quiet" data-action="logout" aria-label="Log out" title="Log out">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="min-w-0 flex-1">
+
+    <!-- Dashboard -->
+    <section class="app-page mx-auto max-w-6xl px-5 py-8" data-page="dashboard" hidden>
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="label-eyebrow">Workspace</p>
+          <h1 class="mt-3 font-display text-3xl font-700">Projects</h1>
+          <p class="mt-1.5 text-sm text-[var(--muted)]">Every customer analysis in one place.</p>
+        </div>
+        <div class="flex gap-2">
+          <button class="btn btn-ghost" data-action="refresh-projects">
+            <i class="fa-solid fa-rotate"></i> Refresh
+          </button>
+          <button class="btn btn-primary" data-action="show-page" data-page="new-analysis">
+            <i class="fa-solid fa-plus"></i> New analysis
+          </button>
+        </div>
+      </div>
+      <div class="mt-8" id="projects-container"></div>
+    </section>
+
+    <!-- New analysis -->
+    <section class="app-page mx-auto max-w-3xl px-5 py-8" data-page="new-analysis" hidden>
+      <p class="label-eyebrow">Step 1 of 2</p>
+      <h1 class="mt-3 font-display text-3xl font-700">New analysis</h1>
+      <p class="mt-1.5 text-sm text-[var(--muted)]">
+        Convert reads the homepage plus up to five linked pages, then any social profiles you add.
+      </p>
+
+      <form id="project-form" class="card mt-8 space-y-5 p-6" novalidate>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="project-name">Project name</label>
+            <input class="input" id="project-name" name="name" placeholder="Acme Inc" maxlength="200" required>
+            <p class="field-error" data-error-for="project-name"></p>
+          </div>
+          <div>
+            <label class="field-label" for="project-url">Website URL</label>
+            <input class="input" id="project-url" name="url" type="url" placeholder="https://acme.com" required>
+            <p class="field-error" data-error-for="project-url"></p>
+          </div>
+          <div>
+            <label class="field-label" for="project-linkedin"><i class="fa-brands fa-linkedin"></i> LinkedIn company page</label>
+            <input class="input" id="project-linkedin" name="linkedin" type="url" placeholder="https://linkedin.com/company/acme">
+            <p class="field-error" data-error-for="project-linkedin"></p>
+          </div>
+          <div>
+            <label class="field-label" for="project-twitter"><i class="fa-brands fa-x-twitter"></i> X / Twitter profile</label>
+            <input class="input" id="project-twitter" name="twitter" type="url" placeholder="https://x.com/acme">
+            <p class="field-error" data-error-for="project-twitter"></p>
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">Campaign goal</span>
+          <div class="grid gap-2 sm:grid-cols-2" data-goal-group="project"></div>
+        </div>
+
+        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-soft)] p-4">
+          <input type="checkbox" id="project-consent" name="privacyConsent"
+                 class="mt-0.5 h-4 w-4 rounded border-[var(--border-strong)] bg-transparent text-[var(--lime)] focus:ring-0" required>
+          <span class="text-sm text-[var(--cream-dim)]">
+            I confirm I have permission to analyze the provided sources.
+            <span class="mt-1 block text-xs text-[var(--muted-dark)]">
+              Convert only reads publicly available pages and honours robots.txt.
+            </span>
+          </span>
+        </label>
+        <p class="field-error" data-error-for="project-consent"></p>
+
+        <div class="flex flex-wrap gap-3">
+          <button class="btn btn-primary" type="submit" id="project-submit">
+            <i class="fa-solid fa-play"></i> Start analysis
+          </button>
+          <button class="btn btn-ghost" type="button" data-action="show-page" data-page="dashboard">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Processing -->
+    <section class="app-page mx-auto max-w-2xl px-5 py-12" data-page="processing" hidden>
+      <div class="card p-7">
+        <div id="processing-active">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-circle-notch spin text-[var(--lime)]"></i>
+            <p class="label-eyebrow" style="color: var(--lime)">Analysing</p>
+          </div>
+          <h1 class="mt-4 font-display text-2xl font-700" id="processing-title">Reading your sources</h1>
+          <p class="mt-1.5 text-sm text-[var(--muted)]" id="processing-subtitle">This usually takes under a minute.</p>
+
+          <div class="mt-7">
+            <div class="mb-2 flex items-center justify-between text-xs text-[var(--muted)]">
+              <span id="processing-step">Scanning website homepage</span>
+              <span id="processing-percent" class="font-display font-600 text-[var(--cream)]">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="processing-bar" style="width: 0%"></div></div>
+          </div>
+
+          <div class="mt-6 divide-y divide-[var(--border)]" id="processing-steps"></div>
+
+          <div class="mt-5 space-y-1.5 text-xs text-[var(--muted-dark)]" id="processing-notes"></div>
+        </div>
+
+        <div id="processing-failed" hidden>
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-triangle-exclamation text-[var(--coral)]"></i>
+            <p class="label-eyebrow">Analysis failed</p>
+          </div>
+          <h1 class="mt-4 font-display text-2xl font-700">We could not finish this analysis</h1>
+          <p class="mt-3 rounded-xl border border-[rgba(255,107,71,0.3)] bg-[rgba(255,107,71,0.08)] p-3.5 text-sm text-[var(--cream-dim)]" id="processing-error">—</p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <button class="btn btn-primary" data-action="retry-analysis">
+              <i class="fa-solid fa-rotate-right"></i> Retry analysis
+            </button>
+            <button class="btn btn-ghost" data-action="show-page" data-page="dashboard">Back to dashboard</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Keyword dashboard -->
+    <section class="app-page mx-auto max-w-6xl px-5 py-8" data-page="keywords" hidden>
+      <div id="keywords-empty" class="card p-10 text-center" hidden>
+        <i class="fa-solid fa-key text-2xl text-[var(--muted-dark)]"></i>
+        <h2 class="mt-4 font-display text-xl font-600">No project selected</h2>
+        <p class="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
+          Choose a completed project from the dashboard to see its keyword themes and insights.
+        </p>
+        <button class="btn btn-primary mt-5" data-action="show-page" data-page="dashboard">Go to projects</button>
+      </div>
+
+      <div id="keywords-content" hidden>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="min-w-0">
+            <p class="label-eyebrow">Keyword dashboard</p>
+            <h1 class="mt-3 truncate font-display text-3xl font-700" id="keywords-title">—</h1>
+            <p class="mt-1.5 text-sm text-[var(--muted)]">
+              <a class="underline decoration-dotted hover:text-[var(--cream)]" id="keywords-url" target="_blank" rel="noopener noreferrer">—</a>
+              <span id="keywords-meta"></span>
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-ghost" data-action="share-report">
+              <i class="fa-solid fa-share-nodes"></i> Share
+            </button>
+            <button class="btn btn-ghost" id="revoke-share" data-action="revoke-share" hidden>
+              <i class="fa-solid fa-link-slash"></i> Revoke link
+            </button>
+            <button class="btn btn-ghost" data-action="edit-themes">
+              <i class="fa-solid fa-pen"></i> Edit keywords
+            </button>
+            <button class="btn btn-ghost" id="themes-reset" data-action="reset-themes" hidden>
+              <i class="fa-solid fa-rotate-left"></i> Reset keywords
+            </button>
+            <button class="btn btn-ghost" data-action="toggle-sources-editor">
+              <i class="fa-solid fa-sliders"></i> Sources
+            </button>
+            <button class="btn btn-ghost" data-action="export-csv">
+              <i class="fa-solid fa-file-csv"></i> Export CSV
+            </button>
+            <button class="btn btn-primary" data-action="show-page" data-page="copy">
+              <i class="fa-solid fa-pen-nib"></i> Copy recs
+            </button>
+          </div>
+        </div>
+
+        <!-- Project / source detail -->
+        <form class="card mt-6 space-y-4 p-5" id="sources-editor" hidden novalidate>
+          <div class="flex items-center justify-between">
+            <h2 class="font-display text-base font-600">Project sources</h2>
+            <button class="btn btn-quiet" type="button" data-action="toggle-sources-editor" aria-label="Close">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="field-label" for="edit-name">Project name</label>
+              <input class="input" id="edit-name" name="name" maxlength="200">
+              <p class="field-error" data-error-for="edit-name"></p>
+            </div>
+            <div>
+              <label class="field-label" for="edit-url">Website URL</label>
+              <input class="input" id="edit-url" name="url" type="url">
+              <p class="field-error" data-error-for="edit-url"></p>
+            </div>
+            <div>
+              <label class="field-label" for="edit-linkedin">LinkedIn company page</label>
+              <input class="input" id="edit-linkedin" name="linkedin" type="url" placeholder="Leave blank to remove">
+              <p class="field-error" data-error-for="edit-linkedin"></p>
+            </div>
+            <div>
+              <label class="field-label" for="edit-twitter">X / Twitter profile</label>
+              <input class="input" id="edit-twitter" name="twitter" type="url" placeholder="Leave blank to remove">
+              <p class="field-error" data-error-for="edit-twitter"></p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save changes</button>
+            <button class="btn btn-ghost" type="button" data-action="rerun-analysis">
+              <i class="fa-solid fa-rotate-right"></i> Save and re-run analysis
+            </button>
+            <button class="btn btn-danger ml-auto" type="button" data-action="delete-current-project">
+              <i class="fa-solid fa-trash"></i> Delete project
+            </button>
+          </div>
+        </form>
+
+        <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="keywords-summary"></div>
+
+        <div class="mt-6 grid gap-5 lg:grid-cols-2">
+          <div class="card p-5">
+            <h2 class="font-display text-base font-600">Theme strength</h2>
+            <p class="mt-1 text-xs text-[var(--muted)]">Average keyword relevance per theme</p>
+            <div class="mt-4 h-[300px]"><canvas id="keywords-radar"></canvas></div>
+          </div>
+          <div class="card p-5">
+            <h2 class="font-display text-base font-600">Priority keywords</h2>
+            <p class="mt-1 text-xs text-[var(--muted)]">Top 10 terms by relevance score</p>
+            <div class="mt-4 h-[300px]"><canvas id="keywords-bar"></canvas></div>
+          </div>
+        </div>
+
+        <div class="mt-6 grid gap-5 lg:grid-cols-2" id="keywords-themes"></div>
+        <div class="mt-6 grid gap-5 lg:grid-cols-2" id="keywords-insights"></div>
+        <div class="mt-6" id="keywords-sources"></div>
+      </div>
+    </section>
+
+    <!-- Copy recommendations -->
+    <section class="app-page mx-auto max-w-5xl px-5 py-8" data-page="copy" hidden>
+      <div id="copy-empty" class="card p-10 text-center" hidden>
+        <i class="fa-solid fa-pen-nib text-2xl text-[var(--muted-dark)]"></i>
+        <h2 class="mt-4 font-display text-xl font-600">No completed analysis selected</h2>
+        <p class="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
+          Copy recommendations are generated from a finished analysis. Pick a project first.
+        </p>
+        <button class="btn btn-primary mt-5" data-action="show-page" data-page="dashboard">Go to projects</button>
+      </div>
+
+      <div id="copy-content" hidden>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="min-w-0">
+            <p class="label-eyebrow">Copy recommendations</p>
+            <h1 class="mt-3 truncate font-display text-3xl font-700" id="copy-title">—</h1>
+            <p class="mt-1.5 text-sm text-[var(--muted)]">Generated from this project's keyword themes and insights.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="btn btn-ghost" data-action="show-page" data-page="keywords">
+              <i class="fa-solid fa-arrow-left"></i> Keywords
+            </button>
+            <button class="btn btn-primary" data-action="export-report">
+              <i class="fa-solid fa-file-lines"></i> Export report
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center gap-2" id="copy-goal-tabs"></div>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <p class="mr-auto text-xs text-[var(--muted)]" id="copy-status"></p>
+          <button class="btn btn-ghost" data-action="edit-copy">
+            <i class="fa-solid fa-pen"></i> Edit copy
+          </button>
+          <button class="btn btn-ghost" id="copy-reset" data-action="reset-copy" hidden>
+            <i class="fa-solid fa-rotate-left"></i> Reset copy
+          </button>
+        </div>
+
+        <div class="mt-6 space-y-5" id="copy-sections"></div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="app-page mx-auto max-w-3xl px-5 py-8" data-page="settings" hidden>
+      <p class="label-eyebrow">Account</p>
+      <h1 class="mt-3 font-display text-3xl font-700">Settings</h1>
+
+      <form class="card mt-8 space-y-5 p-6" id="profile-form" novalidate>
+        <h2 class="font-display text-lg font-600">Profile</h2>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="settings-name">Name</label>
+            <input class="input" id="settings-name" name="name" maxlength="100" required>
+            <p class="field-error" data-error-for="settings-name"></p>
+          </div>
+          <div>
+            <label class="field-label" for="settings-email">Email</label>
+            <input class="input" id="settings-email" type="email" disabled>
+            <p class="mt-1.5 text-xs text-[var(--muted-dark)]">Email cannot be changed after signup.</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-4">
+          <div>
+            <p class="text-sm font-500">Plan</p>
+            <p class="mt-0.5 text-xs text-[var(--muted)]" id="settings-plan">Free</p>
+          </div>
+          <span class="badge" id="settings-member-since">—</span>
+        </div>
+        <button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save changes</button>
+      </form>
+
+      <div class="card mt-6 p-6">
+        <h2 class="font-display text-lg font-600">Workspace</h2>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p class="text-sm font-500">Delete all projects</p>
+            <p class="mt-0.5 text-xs text-[var(--muted)]">Removes every analysis. Your account stays active.</p>
+          </div>
+          <button class="btn btn-danger" data-action="delete-all-projects">
+            <i class="fa-solid fa-trash"></i> Delete projects
+          </button>
+        </div>
+      </div>
+
+      <div class="card mt-6 p-6" style="border-color: rgba(255,107,71,0.3)">
+        <h2 class="font-display text-lg font-600 text-[var(--coral)]">Danger zone</h2>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p class="text-sm font-500">Delete account and all data</p>
+            <p class="mt-0.5 text-xs text-[var(--muted)]">Irreversible. Projects, analyses, and login are removed.</p>
+          </div>
+          <button class="btn btn-danger" data-action="delete-account">
+            <i class="fa-solid fa-user-slash"></i> Delete everything
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button class="btn btn-ghost" data-action="logout">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> Log out
+        </button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ==========================================================================
+     AUTH MODAL
+     ========================================================================== -->
+<div id="auth-modal" class="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm" hidden>
+  <div class="card w-full max-w-md p-6 fade-up" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="flex items-start justify-between">
+      <div>
+        <h2 class="font-display text-xl font-700" id="auth-title">Create your account</h2>
+        <p class="mt-1 text-sm text-[var(--muted)]" id="auth-subtitle">Free plan, no card required.</p>
+      </div>
+      <button class="btn btn-quiet" data-action="close-auth" aria-label="Close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div id="auth-guest-note" class="mt-4 rounded-xl border border-[rgba(212,255,63,0.3)] bg-[rgba(212,255,63,0.07)] p-3 text-xs text-[var(--cream-dim)]" hidden>
+      <i class="fa-solid fa-circle-info mr-1.5 text-[var(--lime)]"></i>
+      Your guest analysis will be saved to your workspace as a project.
+    </div>
+
+    <form id="auth-form" class="mt-5 space-y-4" novalidate>
+      <div id="auth-name-field">
+        <label class="field-label" for="auth-name">Name</label>
+        <input class="input" id="auth-name" name="name" maxlength="100" autocomplete="name">
+        <p class="field-error" data-error-for="auth-name"></p>
+      </div>
+      <div>
+        <label class="field-label" for="auth-email">Email</label>
+        <input class="input" id="auth-email" name="email" type="email" autocomplete="email" required>
+        <p class="field-error" data-error-for="auth-email"></p>
+      </div>
+      <div>
+        <label class="field-label" for="auth-password">Password</label>
+        <input class="input" id="auth-password" name="password" type="password" minlength="6"
+               autocomplete="current-password" required>
+        <p class="field-error" data-error-for="auth-password"></p>
+        <p class="mt-1.5 text-xs text-[var(--muted-dark)]" id="auth-password-hint">At least 6 characters.</p>
+      </div>
+      <p id="auth-consent-note" class="text-xs leading-relaxed text-[var(--muted-dark)]">
+        By creating an account you confirm you have permission to analyze the sources you submit.
+      </p>
+      <button class="btn btn-primary w-full" type="submit" id="auth-submit">Create account</button>
+    </form>
+
+    <p class="mt-4 text-center text-sm text-[var(--muted)]">
+      <span id="auth-switch-text">Already have an account?</span>
+      <button class="ml-1 font-600 text-[var(--lime)] hover:underline" data-action="switch-auth-mode" id="auth-switch-btn">Log in</button>
+    </p>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     CONFIRM MODAL
+     ========================================================================== -->
+<div id="confirm-modal" class="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm" hidden>
+  <div class="card w-full max-w-sm p-6 fade-up" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 class="font-display text-lg font-700" id="confirm-title">Are you sure?</h2>
+    <p class="mt-2 text-sm text-[var(--cream-dim)]" id="confirm-message">This cannot be undone.</p>
+    <div class="mt-6 flex justify-end gap-2">
+      <button class="btn btn-ghost" data-action="confirm-cancel">Cancel</button>
+      <button class="btn btn-primary" data-action="confirm-accept" id="confirm-accept">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toasts -->
+<div id="toasts" class="pointer-events-none fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-2"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  /* ======================================================================
+     Constants
+     ====================================================================== */
+
+  const API_BASE = '/v1';
+
+  const STORAGE_KEYS = {
+    user: 'convert_user',
+    token: 'convert_token',
+  };
+
+  const GOALS = [
+    { value: 'demo', label: 'Demo bookings', hint: 'Book · Schedule', icon: 'fa-calendar-check' },
+    { value: 'leads', label: 'Lead generation', hint: 'Get started · Try free', icon: 'fa-magnet' },
+    { value: 'purchase', label: 'Purchases / signups', hint: 'Start now · Get access', icon: 'fa-cart-shopping' },
+    { value: 'awareness', label: 'Brand awareness', hint: 'Learn more · Discover', icon: 'fa-bullhorn' },
+  ];
+
+  const THEMES = [
+    { key: 'painPoints', label: 'Pain Points', color: '#E84855', icon: 'fa-heart-crack' },
+    { key: 'outcomes', label: 'Outcomes', color: '#2DD4A8', icon: 'fa-arrow-trend-up' },
+    { key: 'features', label: 'Features', color: '#4DA8DA', icon: 'fa-cubes' },
+    { key: 'industries', label: 'Industries', color: '#F0B429', icon: 'fa-building' },
+    { key: 'audienceRoles', label: 'Audience Roles', color: '#A78BFA', icon: 'fa-user-tie' },
+    { key: 'differentiators', label: 'Differentiators', color: '#F472B6', icon: 'fa-gem' },
+  ];
+
+  const INSIGHT_SECTIONS = [
+    { key: 'painPoints', label: 'Customer pain points', icon: 'fa-heart-crack', color: 'var(--coral)' },
+    { key: 'valueProps', label: 'Value propositions', icon: 'fa-bullseye', color: 'var(--teal)' },
+    { key: 'differentiators', label: 'Differentiators', icon: 'fa-gem', color: 'var(--amber)' },
+    { key: 'socialProof', label: 'Social proof language', icon: 'fa-star', color: 'var(--lime)' },
+  ];
+
+  /** Single source of runtime truth (handoff section 1.3). */
+  const APP = {
+    currentView: 'landing',
+    authMode: 'signup',
+    user: null,
+    token: null,
+    projects: [],
+    currentProjectId: null,
+    currentGoal: 'leads',
+    currentGoalProjectId: null,
+    charts: {},
+    guestAnalysis: null,
+    guestCharts: {},
+    sharedCharts: {},
+    currentProject: null,
+    currentCopy: null,
+    editingThemes: false,
+    themeDraft: null,
+    currentPage: 'dashboard',
+    pollTimer: null,
+    eventSource: null,
+  };
+
+  /* ======================================================================
+     DOM and formatting helpers
+     ====================================================================== */
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[character]);
+  }
+
+  function formatDate(value) {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
+  function goalLabel(value) {
+    return GOALS.find((goal) => goal.value === value)?.label ?? value;
+  }
+
+  function heatTier(relevance) {
+    if (relevance >= 66) return 'hot';
+    if (relevance >= 33) return 'warm';
+    return 'cool';
+  }
+
+  function pluralize(count, singular, plural = `${singular}s`) {
+    return `${count} ${count === 1 ? singular : plural}`;
+  }
+
+  function hostOf(url) {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return url ?? '';
+    }
+  }
+
+  /* ======================================================================
+     Toasts and confirmation
+     ====================================================================== */
+
+  const TOAST_STYLES = {
+    success: { icon: 'fa-circle-check', color: 'var(--lime)' },
+    error: { icon: 'fa-circle-exclamation', color: 'var(--coral)' },
+    info: { icon: 'fa-circle-info', color: 'var(--teal)' },
+  };
+
+  function toast(message, type = 'info', timeout = 4600) {
+    const style = TOAST_STYLES[type] ?? TOAST_STYLES.info;
+    const node = document.createElement('div');
+    node.className = 'toast pointer-events-auto';
+    node.innerHTML = `
+      <i class="fa-solid ${style.icon} mt-0.5" style="color:${style.color}"></i>
+      <p class="text-sm leading-snug text-[var(--cream-dim)]">${escapeHtml(message)}</p>`;
+    $('#toasts').append(node);
+    setTimeout(() => {
+      node.style.transition = 'opacity 200ms ease, transform 200ms ease';
+      node.style.opacity = '0';
+      node.style.transform = 'translateY(6px)';
+      setTimeout(() => node.remove(), 220);
+    }, timeout);
+  }
+
+  let confirmResolver = null;
+
+  function confirmDialog({ title, message, confirmLabel = 'Confirm' }) {
+    $('#confirm-title').textContent = title;
+    $('#confirm-message').textContent = message;
+    $('#confirm-accept').textContent = confirmLabel;
+    $('#confirm-modal').hidden = false;
+    return new Promise((resolve) => {
+      confirmResolver = resolve;
+    });
+  }
+
+  function settleConfirm(result) {
+    $('#confirm-modal').hidden = true;
+    confirmResolver?.(result);
+    confirmResolver = null;
+  }
+
+  /* ======================================================================
+     API client
+     ====================================================================== */
+
+  class ApiError extends Error {
+    constructor(status, code, message, details) {
+      super(message);
+      this.status = status;
+      this.code = code;
+      this.details = details ?? [];
+    }
+  }
+
+  async function api(path, { method = 'GET', body, auth = true, raw = false } = {}) {
+    const headers = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (auth && APP.token) headers.Authorization = `Bearer ${APP.token}`;
+
+    let response;
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch {
+      throw new ApiError(0, 'network_error', 'Network error. Check your connection.');
+    }
+
+    if (response.status === 401 && auth) {
+      handleUnauthorized();
+      throw new ApiError(401, 'unauthorized', 'Session expired. Please log in again.');
+    }
+
+    if (raw) {
+      if (!response.ok) throw new ApiError(response.status, 'export_failed', 'Export failed.');
+      return response;
+    }
+
+    const text = await response.text();
+    const payload = text ? safeJson(text) : null;
+
+    if (!response.ok) {
+      const error = payload?.error ?? {};
+      throw new ApiError(
+        response.status,
+        error.code ?? 'request_failed',
+        error.message ?? `Request failed (${response.status})`,
+        error.details,
+      );
+    }
+    return payload;
+  }
+
+  function safeJson(text) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Section 6.3: a rejected token clears local state and reopens login. */
+  function handleUnauthorized() {
+    clearSession();
+    navigate('landing');
+    openAuth('login');
+    toast('Your session expired. Please log in again.', 'error');
+  }
+
+  /** Section 6.3: consistent surface for every failure mode. */
+  function reportError(error, form) {
+    if (!(error instanceof ApiError)) {
+      console.error(error);
+      toast('Something went wrong. Please try again.', 'error');
+      return;
+    }
+    if (error.status === 401) return; // already handled
+    if (form && error.details?.length) {
+      applyFieldErrors(form, error.details);
+      toast(error.message, 'error');
+      return;
+    }
+    toast(error.message, 'error');
+  }
+
+  /* ======================================================================
+     Form error helpers
+     ====================================================================== */
+
+  function clearFieldErrors(form) {
+    $$('.field-error', form).forEach((node) => {
+      node.textContent = '';
+      node.classList.remove('is-visible');
+    });
+    $$('[aria-invalid="true"]', form).forEach((node) => node.removeAttribute('aria-invalid'));
+  }
+
+  function setFieldError(form, fieldName, message) {
+    const input = form.querySelector(`[name="${fieldName}"]`);
+    const target = input?.id ? $(`[data-error-for="${input.id}"]`, form) : null;
+    if (target) {
+      target.textContent = message;
+      target.classList.add('is-visible');
+    }
+    input?.setAttribute('aria-invalid', 'true');
+    return Boolean(target || input);
+  }
+
+  function applyFieldErrors(form, details) {
+    clearFieldErrors(form);
+    const unmapped = [];
+    for (const detail of details) {
+      if (!setFieldError(form, detail.field, detail.message)) unmapped.push(detail.message);
+    }
+    return unmapped;
+  }
+
+  const LINKEDIN_PATTERN = /^https?:\/\/(www\.)?linkedin\.com\/company\/.+/i;
+  const TWITTER_PATTERN = /^https?:\/\/(www\.)?(x\.com|twitter\.com)\/.+/i;
+
+  function isHttpUrl(value) {
+    try {
+      const parsed = new URL(value);
+      return /^https?:$/.test(parsed.protocol) && parsed.hostname.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Mirrors the server rules so the whole form is checked in one pass; the server
+   * remains the authority and its field errors render through the same helpers.
+   */
+  function validateSourceFields({ name, url, linkedin, twitter, consent }) {
+    const errors = [];
+    if (name !== undefined && !name) {
+      errors.push({ field: 'name', message: 'Give this project a name' });
+    }
+    if (!url) {
+      errors.push({ field: 'url', message: 'Enter the customer website to analyse' });
+    } else if (!isHttpUrl(url)) {
+      errors.push({ field: 'url', message: 'Enter a valid http(s) URL, for example https://example.com' });
+    }
+    if (linkedin && !LINKEDIN_PATTERN.test(linkedin)) {
+      errors.push({
+        field: 'linkedin',
+        message: 'LinkedIn URL must look like https://linkedin.com/company/your-company',
+      });
+    }
+    if (twitter && !TWITTER_PATTERN.test(twitter)) {
+      errors.push({ field: 'twitter', message: 'X/Twitter URL must look like https://x.com/your-handle' });
+    }
+    if (consent === false) {
+      errors.push({
+        field: 'privacyConsent',
+        message: 'Please confirm you have permission to analyze these sources',
+      });
+    }
+    return errors;
+  }
+
+  /* ======================================================================
+     Session
+     ====================================================================== */
+
+  function loadSession() {
+    APP.token = localStorage.getItem(STORAGE_KEYS.token);
+    const raw = localStorage.getItem(STORAGE_KEYS.user);
+    APP.user = raw ? safeJson(raw) : null;
+    return Boolean(APP.token && APP.user);
+  }
+
+  function saveSession(user, token) {
+    APP.user = user;
+    APP.token = token;
+    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
+    localStorage.setItem(STORAGE_KEYS.token, token);
+  }
+
+  function clearSession() {
+    APP.user = null;
+    APP.token = null;
+    APP.projects = [];
+    APP.currentProjectId = null;
+    APP.currentGoalProjectId = null;
+    APP.currentProject = null;
+    localStorage.removeItem(STORAGE_KEYS.user);
+    localStorage.removeItem(STORAGE_KEYS.token);
+    stopProgressTracking();
+    destroyCharts(APP.charts);
+  }
+
+  /* ======================================================================
+     Routing
+     ====================================================================== */
+
+  function navigate(view) {
+    APP.currentView = view;
+    $('#view-landing').hidden = view !== 'landing';
+    $('#view-app').hidden = view !== 'app';
+    $('#view-share').hidden = view !== 'share';
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  const PAGE_TITLES = {
+    dashboard: 'Projects',
+    'new-analysis': 'New analysis',
+    processing: 'Analysing',
+    keywords: 'Keywords',
+    copy: 'Copy recs',
+    settings: 'Settings',
+  };
+
+  function showPage(page) {
+    if (page !== 'processing') stopProgressTracking();
+    APP.currentPage = page;
+
+    $$('.app-page').forEach((section) => {
+      section.hidden = section.dataset.page !== page;
+    });
+    $$('[data-nav]').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.nav === page);
+    });
+    $('#app-mobile-title').textContent = PAGE_TITLES[page] ?? 'Convert';
+    closeSidebar();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+
+    if (page === 'dashboard') loadProjects();
+    if (page === 'keywords') renderKeywordsPage();
+    if (page === 'copy') renderCopyPage();
+    if (page === 'settings') loadProfile();
+  }
+
+  function openSidebar() {
+    $('#sidebar').classList.remove('-translate-x-full');
+    $('#sidebar-overlay').hidden = false;
+  }
+
+  function closeSidebar() {
+    $('#sidebar').classList.add('-translate-x-full');
+    $('#sidebar-overlay').hidden = true;
+  }
+
+  function renderSidebarUser() {
+    if (!APP.user) return;
+    $('#sidebar-name').textContent = APP.user.name;
+    $('#sidebar-email').textContent = APP.user.email;
+    $('#sidebar-avatar').textContent = (APP.user.name ?? '?').trim().charAt(0).toUpperCase();
+  }
+
+  /* ======================================================================
+     Auth modal
+     ====================================================================== */
+
+  function openAuth(mode) {
+    APP.authMode = mode;
+    const isSignup = mode === 'signup';
+    $('#auth-title').textContent = isSignup ? 'Create your account' : 'Welcome back';
+    $('#auth-subtitle').textContent = isSignup
+      ? 'Free plan, no card required.'
+      : 'Log in to your workspace.';
+    $('#auth-name-field').hidden = !isSignup;
+    $('#auth-name').required = isSignup;
+    $('#auth-submit').textContent = isSignup ? 'Create account' : 'Log in';
+    $('#auth-switch-text').textContent = isSignup ? 'Already have an account?' : 'New to Convert?';
+    $('#auth-switch-btn').textContent = isSignup ? 'Log in' : 'Create an account';
+    $('#auth-password-hint').hidden = !isSignup;
+    $('#auth-consent-note').hidden = !isSignup;
+    $('#auth-guest-note').hidden = !(isSignup && APP.guestAnalysis);
+    $('#auth-password').autocomplete = isSignup ? 'new-password' : 'current-password';
+    clearFieldErrors($('#auth-form'));
+    $('#auth-modal').hidden = false;
+    setTimeout(() => $(isSignup ? '#auth-name' : '#auth-email').focus(), 50);
+  }
+
+  function closeAuth() {
+    $('#auth-modal').hidden = true;
+  }
+
+  async function submitAuth(event) {
+    event.preventDefault();
+    const form = event.target;
+    const button = $('#auth-submit');
+    const isSignup = APP.authMode === 'signup';
+    clearFieldErrors(form);
+
+    const payload = {
+      email: $('#auth-email').value.trim(),
+      password: $('#auth-password').value,
+    };
+    if (isSignup) payload.name = $('#auth-name').value.trim();
+
+    if (isSignup && !payload.name) {
+      setFieldError(form, 'name', 'Name is required');
+      return;
+    }
+    if (!payload.email) {
+      setFieldError(form, 'email', 'Email is required');
+      return;
+    }
+    if (isSignup && payload.password.length < 6) {
+      setFieldError(form, 'password', 'Password must be at least 6 characters');
+      return;
+    }
+
+    setBusy(button, true, isSignup ? 'Creating account…' : 'Logging in…');
+    try {
+      const result = await api(isSignup ? '/auth/signup' : '/auth/login', {
+        method: 'POST',
+        body: payload,
+        auth: false,
+      });
+      saveSession(result.user, result.token);
+      closeAuth();
+      form.reset();
+      renderSidebarUser();
+      navigate('app');
+
+      const migrated = await migrateGuestAnalysis();
+      if (migrated) {
+        toast('Guest analysis saved to your workspace.', 'success');
+        APP.currentProjectId = migrated.id;
+        showPage('processing');
+        trackProgress(migrated.id);
+      } else {
+        toast(isSignup ? 'Account created. Welcome to Convert.' : `Welcome back, ${result.user.name}.`, 'success');
+        showPage('dashboard');
+      }
+    } catch (error) {
+      reportError(error, form);
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  /** Section 7.9: a guest analysis becomes a real project on signup. */
+  async function migrateGuestAnalysis() {
+    const guest = APP.guestAnalysis;
+    if (!guest) return null;
+    try {
+      const project = await api('/projects', {
+        method: 'POST',
+        body: {
+          name: guest.name,
+          url: guest.url,
+          linkedin: guest.linkedin ?? undefined,
+          twitter: guest.twitter ?? undefined,
+          goal: guest.goal,
+          privacyConsent: true,
+        },
+      });
+      APP.guestAnalysis = null;
+      destroyCharts(APP.guestCharts);
+      $('#guest-results').hidden = true;
+      return project;
+    } catch (error) {
+      reportError(error);
+      return null;
+    }
+  }
+
+  async function logout() {
+    try {
+      if (APP.token) await api('/auth/logout', { method: 'POST' });
+    } catch {
+      /* logging out locally is enough if the call fails */
+    }
+    clearSession();
+    navigate('landing');
+    toast('Logged out.', 'info');
+  }
+
+  function setBusy(button, busy, busyLabel) {
+    if (busy) {
+      button.dataset.originalHtml = button.innerHTML;
+      button.disabled = true;
+      button.innerHTML = `<i class="fa-solid fa-circle-notch spin"></i> ${escapeHtml(busyLabel ?? 'Working…')}`;
+      return;
+    }
+    button.disabled = false;
+    if (button.dataset.originalHtml) {
+      button.innerHTML = button.dataset.originalHtml;
+      delete button.dataset.originalHtml;
+    }
+  }
+
+  /* ======================================================================
+     Goal pickers
+     ====================================================================== */
+
+  function renderGoalOptions() {
+    for (const group of $$('[data-goal-group]')) {
+      const name = `goal-${group.dataset.goalGroup}`;
+      group.innerHTML = GOALS.map(
+        (goal, index) => `
+        <label class="goal-option">
+          <input type="radio" name="${name}" value="${goal.value}" ${index === 1 ? 'checked' : ''}>
+          <span class="flex items-start gap-2.5">
+            <i class="fa-solid ${goal.icon} mt-0.5 text-[var(--lime)]"></i>
+            <span>
+              <span class="block text-sm font-500">${escapeHtml(goal.label)}</span>
+              <span class="block text-xs text-[var(--muted)]">${escapeHtml(goal.hint)}</span>
+            </span>
+          </span>
+        </label>`,
+      ).join('');
+    }
+  }
+
+  function selectedGoal(groupName) {
+    return $(`[name="goal-${groupName}"]:checked`)?.value ?? 'leads';
+  }
+
+  /* ======================================================================
+     Charts
+     ====================================================================== */
+
+  function chartDefaults() {
+    if (!window.Chart) return false;
+    Chart.defaults.color = '#8B8D7E';
+    Chart.defaults.font.family = '"DM Sans", system-ui, sans-serif';
+    Chart.defaults.font.size = 11;
+    return true;
+  }
+
+  function destroyCharts(store) {
+    for (const key of Object.keys(store)) {
+      store[key]?.destroy?.();
+      delete store[key];
+    }
+  }
+
+  function themeAverages(themes) {
+    return THEMES.map((theme) => {
+      const keywords = themes?.[theme.key] ?? [];
+      if (keywords.length === 0) return 0;
+      const total = keywords.reduce((sum, keyword) => sum + keyword.relevance, 0);
+      return Math.round(total / keywords.length);
+    });
+  }
+
+  function topKeywords(themes, limit = 10) {
+    const all = [];
+    for (const theme of THEMES) {
+      for (const keyword of themes?.[theme.key] ?? []) {
+        all.push({ ...keyword, theme });
+      }
+    }
+    return all.sort((a, b) => b.relevance - a.relevance).slice(0, limit);
+  }
+
+  function renderRadarChart(canvasId, themes, store) {
+    if (!chartDefaults()) return;
+    const canvas = $(`#${canvasId}`);
+    if (!canvas) return;
+    store[canvasId]?.destroy();
+    store[canvasId] = new Chart(canvas, {
+      type: 'radar',
+      data: {
+        labels: THEMES.map((theme) => theme.label),
+        datasets: [
+          {
+            label: 'Average relevance',
+            data: themeAverages(themes),
+            borderColor: '#D4FF3F',
+            backgroundColor: 'rgba(212, 255, 63, 0.16)',
+            pointBackgroundColor: THEMES.map((theme) => theme.color),
+            pointBorderColor: 'transparent',
+            pointRadius: 4,
+            borderWidth: 2,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            angleLines: { color: 'rgba(245,242,232,0.08)' },
+            grid: { color: 'rgba(245,242,232,0.08)' },
+            pointLabels: { color: '#D8D4C5', font: { size: 11 } },
+            ticks: { display: false, stepSize: 25 },
+          },
+        },
+      },
+    });
+  }
+
+  function renderBarChart(canvasId, themes, store) {
+    if (!chartDefaults()) return;
+    const canvas = $(`#${canvasId}`);
+    if (!canvas) return;
+    const keywords = topKeywords(themes, 10);
+    store[canvasId]?.destroy();
+    store[canvasId] = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: keywords.map((keyword) => keyword.text),
+        datasets: [
+          {
+            label: 'Relevance',
+            data: keywords.map((keyword) => keyword.relevance),
+            backgroundColor: keywords.map((keyword) => `${keyword.theme.color}CC`),
+            borderRadius: 5,
+            borderSkipped: false,
+          },
+        ],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              afterBody: (items) => {
+                const keyword = keywords[items[0].dataIndex];
+                return [`Theme: ${keyword.theme.label}`, `Mentions: ${keyword.frequency}`, keyword.source];
+              },
+            },
+          },
+        },
+        scales: {
+          x: { max: 100, grid: { color: 'rgba(245,242,232,0.06)' }, ticks: { color: '#8B8D7E' } },
+          y: { grid: { display: false }, ticks: { color: '#D8D4C5' } },
+        },
+      },
+    });
+  }
+
+  /* ======================================================================
+     Shared renderers (used by both guest results and the app dashboard)
+     ====================================================================== */
+
+  function summaryCards(analysis) {
+    const themes = analysis.themes ?? {};
+    const strongest = THEMES.map((theme, index) => ({
+      theme,
+      score: themeAverages(themes)[index],
+    })).sort((a, b) => b.score - a.score)[0];
+    const sources = analysis.sources?.pages?.length ?? 0;
+    const top = topKeywords(themes, 1)[0];
+
+    const cards = [
+      { label: 'Keywords found', value: analysis.totalKeywords ?? 0, icon: 'fa-key', color: 'var(--lime)' },
+      { label: 'Sources analysed', value: sources, icon: 'fa-file-lines', color: 'var(--teal)' },
+      { label: 'Strongest theme', value: strongest?.theme.label ?? '—', icon: 'fa-layer-group', color: strongest?.theme.color ?? 'var(--amber)' },
+      { label: 'Top term', value: top?.text ?? '—', icon: 'fa-arrow-up-right-dots', color: 'var(--coral)' },
+    ];
+
+    return cards
+      .map(
+        (card) => `
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-xs uppercase tracking-wider text-[var(--muted)]">${escapeHtml(card.label)}</p>
+          <i class="fa-solid ${card.icon}" style="color:${card.color}"></i>
+        </div>
+        <p class="mt-3 truncate font-display text-2xl font-700" title="${escapeHtml(card.value)}">${escapeHtml(card.value)}</p>
+      </div>`,
+      )
+      .join('');
+  }
+
+  function themePanels(analysis, { editable = false } = {}) {
+    const themes = analysis.themes ?? {};
+    return THEMES.map((theme) => {
+      const keywords = themes[theme.key] ?? [];
+      const tags = editable
+        ? keywords
+            .map(
+              (keyword, index) => `
+            <div class="flex items-center gap-2">
+              <input class="input theme-keyword-input" maxlength="120"
+                     data-theme="${theme.key}" data-index="${index}" value="${escapeHtml(keyword.text)}"
+                     aria-label="${escapeHtml(theme.label)} keyword">
+              <button class="btn btn-quiet flex-none" data-action="remove-keyword"
+                      data-theme="${theme.key}" data-index="${index}" title="Remove keyword">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>`,
+            )
+            .join('')
+        : keywords.length
+        ? keywords
+            .map(
+              (keyword) => `
+            <span class="tag tag-${heatTier(keyword.relevance)}"
+                  title="Relevance ${keyword.relevance} · ${pluralize(keyword.frequency, 'mention')} · ${escapeHtml(keyword.source)}">
+              ${escapeHtml(keyword.text)}
+              <span class="tag-score">${keyword.relevance}</span>
+            </span>`,
+            )
+            .join('')
+        : '<p class="text-sm text-[var(--muted-dark)]">No keywords matched this theme.</p>';
+
+      return `
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid ${theme.icon}" style="color:${theme.color}"></i>
+            <h3 class="font-display text-base font-600" style="color:${theme.color}">${theme.label}</h3>
+          </div>
+          <span class="badge">${pluralize(keywords.length, 'term')}</span>
+        </div>
+        <div class="mt-4 ${editable ? 'space-y-2' : 'flex flex-wrap gap-2'}">
+          ${tags || '<p class="text-sm text-[var(--muted-dark)]">No keywords in this theme.</p>'}
+        </div>
+        ${editable
+          ? `<button class="btn btn-quiet mt-3" data-action="add-keyword" data-theme="${theme.key}">
+               <i class="fa-solid fa-plus"></i> Add keyword
+             </button>`
+          : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function insightPanels(analysis) {
+    const insights = analysis.insights ?? {};
+    const attribution = analysis.sources?.insights ?? {};
+    return INSIGHT_SECTIONS.map((section) => {
+      const values = insights[section.key] ?? [];
+      const sources = attribution[section.key] ?? [];
+      const items = values.length
+        ? values
+            .map((value, index) => {
+              const source = sources[index]?.source;
+              return `
+              <li class="rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-3">
+                <p class="text-sm text-[var(--cream-dim)]">${escapeHtml(value)}</p>
+                ${source ? `<p class="mt-1.5 text-xs text-[var(--muted-dark)]"><i class="fa-solid fa-link mr-1"></i>${escapeHtml(source)}</p>` : ''}
+              </li>`;
+            })
+            .join('')
+        : '<li class="text-sm text-[var(--muted-dark)]">Nothing detected on the analysed sources.</li>';
+
+      return `
+      <div class="card p-5">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid ${section.icon}" style="color:${section.color}"></i>
+          <h3 class="font-display text-base font-600">${section.label}</h3>
+        </div>
+        <ul class="mt-4 space-y-2">${items}</ul>
+      </div>`;
+    }).join('');
+  }
+
+  function sourcesPanel(analysis) {
+    const pages = analysis.sources?.pages ?? [];
+    const skipped = analysis.sources?.skipped ?? [];
+    if (pages.length === 0 && skipped.length === 0) return '';
+
+    const rows = pages
+      .map(
+        (page) => `
+      <li class="flex items-center justify-between gap-3 border-b border-[var(--border)] py-2 last:border-0">
+        <span class="flex min-w-0 items-center gap-2.5">
+          <i class="fa-solid ${page.kind === 'social' ? 'fa-share-nodes' : 'fa-file-code'} text-[var(--muted)]"></i>
+          <span class="truncate text-sm text-[var(--cream-dim)]">${escapeHtml(page.label)}</span>
+        </span>
+        <span class="flex-none text-xs text-[var(--muted-dark)]">${pluralize(page.words ?? 0, 'text block')}</span>
+      </li>`,
+      )
+      .join('');
+
+    const skippedRows = skipped.length
+      ? `<div class="mt-4 rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-3">
+           <p class="text-xs font-600 uppercase tracking-wider text-[var(--muted)]">Skipped sources</p>
+           <ul class="mt-2 space-y-1.5">
+             ${skipped
+               .map(
+                 (entry) => `<li class="text-xs text-[var(--muted-dark)]">
+                   <i class="fa-solid fa-circle-minus mr-1.5 text-[var(--coral)]"></i>${escapeHtml(entry.reason ?? entry.label)}
+                 </li>`,
+               )
+               .join('')}
+           </ul>
+         </div>`
+      : '';
+
+    return `
+      <div class="card p-5">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-diagram-project text-[var(--teal)]"></i>
+          <h3 class="font-display text-base font-600">Source attribution</h3>
+        </div>
+        <p class="mt-1 text-xs text-[var(--muted)]">Every keyword above cites one of these sources.</p>
+        <ul class="mt-4">${rows}</ul>
+        ${skippedRows}
+      </div>`;
+  }
+
+  /* ======================================================================
+     Guest flow
+     ====================================================================== */
+
+  async function submitGuestAnalysis(event) {
+    event.preventDefault();
+    const form = event.target;
+    const button = $('#guest-submit');
+    clearFieldErrors(form);
+
+    const payload = {
+      url: $('#guest-url').value.trim(),
+      goal: selectedGoal('guest'),
+    };
+    const linkedin = $('#guest-linkedin').value.trim();
+    const twitter = $('#guest-twitter').value.trim();
+    if (linkedin) payload.linkedin = linkedin;
+    if (twitter) payload.twitter = twitter;
+
+    const errors = validateSourceFields({ url: payload.url, linkedin, twitter });
+    if (errors.length > 0) {
+      applyFieldErrors(form, errors);
+      return;
+    }
+
+    setBusy(button, true, 'Reading the site…');
+    try {
+      const analysis = await api('/guest/analyze', { method: 'POST', body: payload, auth: false });
+      APP.guestAnalysis = analysis;
+      renderGuestResults(analysis);
+      toast('Analysis complete. Scroll down for your keyword dashboard.', 'success');
+    } catch (error) {
+      reportError(error, form);
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  function renderGuestResults(analysis) {
+    $('#guest-result-name').textContent = analysis.name || hostOf(analysis.url);
+    $('#guest-result-meta').textContent =
+      `${hostOf(analysis.url)} · ${pluralize(analysis.totalKeywords ?? 0, 'keyword')} · goal: ${goalLabel(analysis.goal)}`;
+    $('#guest-summary').innerHTML = summaryCards(analysis);
+    $('#guest-themes').innerHTML = themePanels(analysis);
+    $('#guest-insights').innerHTML = insightPanels(analysis);
+
+    const section = $('#guest-results');
+    section.hidden = false;
+    renderRadarChart('guest-radar', analysis.themes, APP.guestCharts);
+    renderBarChart('guest-bar', analysis.themes, APP.guestCharts);
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** Guest exports are generated client-side: nothing is stored server-side. */
+  function exportGuestCsv() {
+    const analysis = APP.guestAnalysis;
+    if (!analysis) return;
+    const rows = [['Keyword', 'Theme', 'Relevance', 'Frequency', 'Source']];
+    for (const theme of THEMES) {
+      for (const keyword of analysis.themes?.[theme.key] ?? []) {
+        rows.push([keyword.text, theme.label, keyword.relevance, keyword.frequency, keyword.source]);
+      }
+    }
+    const csv = `\uFEFF${rows
+      .map((row) => row.map((cell) => (/[",\n]/.test(String(cell)) ? `"${String(cell).replace(/"/g, '""')}"` : cell)).join(','))
+      .join('\r\n')}\r\n`;
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${slug(analysis.name)}_keywords.csv`);
+    toast('CSV downloaded.', 'success');
+  }
+
+  function slug(value) {
+    return String(value ?? 'project')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || 'project';
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /* ======================================================================
+     Projects dashboard
+     ====================================================================== */
+
+  async function loadProjects() {
+    const container = $('#projects-container');
+    container.innerHTML = `
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        ${'<div class="card h-40 animate-pulse opacity-60"></div>'.repeat(3)}
+      </div>`;
+    try {
+      const result = await api('/projects');
+      APP.projects = result.projects ?? [];
+      renderProjects();
+    } catch (error) {
+      container.innerHTML = '';
+      reportError(error);
+    }
+  }
+
+  function renderProjects() {
+    const container = $('#projects-container');
+    if (APP.projects.length === 0) {
+      container.innerHTML = `
+        <div class="card p-10 text-center">
+          <span class="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[rgba(212,255,63,0.1)] text-[var(--lime)]">
+            <i class="fa-solid fa-folder-open"></i>
+          </span>
+          <h2 class="mt-4 font-display text-xl font-600">No projects yet</h2>
+          <p class="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
+            Add a customer website and Convert will build the keyword dashboard and copy angles.
+          </p>
+          <button class="btn btn-primary mt-5" data-action="show-page" data-page="new-analysis">
+            <i class="fa-solid fa-plus"></i> Run your first analysis
+          </button>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        ${APP.projects.map(projectCard).join('')}
+      </div>`;
+  }
+
+  function projectCard(project) {
+    const badgeClass = { complete: 'badge-complete', processing: 'badge-processing', failed: 'badge-failed' }[project.status] ?? '';
+    const badgeIcon = { complete: 'fa-circle-check', processing: 'fa-circle-notch spin', failed: 'fa-triangle-exclamation' }[project.status] ?? 'fa-circle';
+    return `
+      <article class="card card-hover flex flex-col p-5" data-project-card="${escapeHtml(project.id)}">
+        <div class="flex items-start justify-between gap-3">
+          <button class="min-w-0 text-left" data-action="open-project" data-id="${escapeHtml(project.id)}">
+            <h3 class="truncate font-display text-lg font-600">${escapeHtml(project.name)}</h3>
+            <p class="mt-0.5 truncate text-xs text-[var(--muted)]">${escapeHtml(hostOf(project.url))}</p>
+          </button>
+          <span class="badge ${badgeClass} flex-none"><i class="fa-solid ${badgeIcon}"></i>${escapeHtml(project.status)}</span>
+        </div>
+
+        <dl class="mt-4 grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <dt class="text-[var(--muted-dark)]">Keywords</dt>
+            <dd class="mt-0.5 font-display text-base font-600">${project.totalKeywords ?? 0}</dd>
+          </div>
+          <div>
+            <dt class="text-[var(--muted-dark)]">Goal</dt>
+            <dd class="mt-0.5 text-[var(--cream-dim)]">${escapeHtml(goalLabel(project.goal))}</dd>
+          </div>
+        </dl>
+
+        ${project.status === 'failed' && project.errorMessage
+          ? `<p class="mt-3 rounded-lg border border-[rgba(255,107,71,0.3)] bg-[rgba(255,107,71,0.08)] p-2 text-xs text-[var(--cream-dim)]">${escapeHtml(project.errorMessage)}</p>`
+          : ''}
+
+        <div class="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
+          <span class="text-xs text-[var(--muted-dark)]">${escapeHtml(formatDate(project.createdAt))}</span>
+          <div class="flex items-center gap-1">
+            <button class="btn btn-quiet" data-action="open-project" data-id="${escapeHtml(project.id)}" title="Open">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            </button>
+            <button class="btn btn-quiet" data-action="delete-project" data-id="${escapeHtml(project.id)}"
+                    data-name="${escapeHtml(project.name)}" title="Delete">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  async function openProject(id) {
+    const project = APP.projects.find((entry) => entry.id === id);
+    APP.currentProjectId = id;
+    $('#sidebar-project').textContent = project?.name ?? 'Loading…';
+
+    if (project?.status === 'processing') {
+      showPage('processing');
+      trackProgress(id);
+      return;
+    }
+    if (project?.status === 'failed') {
+      showPage('processing');
+      showProcessingFailure(project.errorMessage ?? 'Analysis failed');
+      return;
+    }
+    showPage('keywords');
+  }
+
+  async function deleteProject(id, name) {
+    const confirmed = await confirmDialog({
+      title: 'Delete project?',
+      message: `“${name}” and its analysis data will be permanently removed.`,
+      confirmLabel: 'Delete project',
+    });
+    if (!confirmed) return false;
+    try {
+      await api(`/projects/${id}`, { method: 'DELETE' });
+      APP.projects = APP.projects.filter((project) => project.id !== id);
+      if (APP.currentProjectId === id) {
+        APP.currentProjectId = null;
+        APP.currentProject = null;
+        $('#sidebar-project').textContent = 'None selected';
+      }
+      renderProjects();
+      toast('Project deleted.', 'success');
+      return true;
+    } catch (error) {
+      reportError(error);
+      return false;
+    }
+  }
+
+  /* ======================================================================
+     New analysis
+     ====================================================================== */
+
+  async function submitProject(event) {
+    event.preventDefault();
+    const form = event.target;
+    const button = $('#project-submit');
+    clearFieldErrors(form);
+
+    const payload = {
+      name: $('#project-name').value.trim(),
+      url: $('#project-url').value.trim(),
+      goal: selectedGoal('project'),
+      privacyConsent: $('#project-consent').checked,
+    };
+    const linkedin = $('#project-linkedin').value.trim();
+    const twitter = $('#project-twitter').value.trim();
+    if (linkedin) payload.linkedin = linkedin;
+    if (twitter) payload.twitter = twitter;
+
+    const errors = validateSourceFields({
+      name: payload.name,
+      url: payload.url,
+      linkedin,
+      twitter,
+      consent: payload.privacyConsent,
+    });
+    if (errors.length > 0) {
+      applyFieldErrors(form, errors);
+      return;
+    }
+
+    setBusy(button, true, 'Starting…');
+    try {
+      const project = await api('/projects', { method: 'POST', body: payload });
+      APP.projects = [project, ...APP.projects];
+      APP.currentProjectId = project.id;
+      $('#sidebar-project').textContent = project.name;
+      form.reset();
+      renderGoalOptions();
+      showPage('processing');
+      trackProgress(project.id);
+    } catch (error) {
+      reportError(error, form);
+    } finally {
+      setBusy(button, false);
+    }
+  }
+
+  /* ======================================================================
+     Processing page — SSE with polling fallback
+     ====================================================================== */
+
+  function stopProgressTracking() {
+    if (APP.pollTimer) {
+      clearInterval(APP.pollTimer);
+      APP.pollTimer = null;
+    }
+    if (APP.eventSource) {
+      APP.eventSource.close();
+      APP.eventSource = null;
+    }
+  }
+
+  function resetProcessingView() {
+    $('#processing-active').hidden = false;
+    $('#processing-failed').hidden = true;
+    $('#processing-notes').innerHTML = '';
+  }
+
+  function trackProgress(projectId) {
+    stopProgressTracking();
+    resetProcessingView();
+    const project = APP.projects.find((entry) => entry.id === projectId);
+    $('#processing-title').textContent = project ? `Analysing ${project.name}` : 'Reading your sources';
+
+    if ('EventSource' in window && APP.token) {
+      const stream = new EventSource(
+        `${API_BASE}/projects/${encodeURIComponent(projectId)}/progress/stream?access_token=${encodeURIComponent(APP.token)}`,
+      );
+      APP.eventSource = stream;
+      stream.addEventListener('progress', (event) => renderProgress(safeJson(event.data)));
+      stream.addEventListener('complete', (event) => {
+        renderProgress(safeJson(event.data));
+        stopProgressTracking();
+        finishProcessing(projectId);
+      });
+      stream.addEventListener('error', (event) => {
+        const payload = event.data ? safeJson(event.data) : null;
+        if (payload?.status === 'failed') {
+          stopProgressTracking();
+          showProcessingFailure(payload.error ?? 'Analysis failed');
+          return;
+        }
+        // Connection-level failure: fall back to polling (section 2.6).
+        if (stream.readyState === EventSource.CLOSED) {
+          stopProgressTracking();
+          startPolling(projectId);
+        }
+      });
+      return;
+    }
+
+    startPolling(projectId);
+  }
+
+  function startPolling(projectId) {
+    const poll = async () => {
+      try {
+        const status = await api(`/projects/${projectId}/status`);
+        renderProgress(status);
+        if (status.status === 'complete') {
+          stopProgressTracking();
+          finishProcessing(projectId);
+        } else if (status.status === 'failed') {
+          stopProgressTracking();
+          showProcessingFailure(status.error ?? 'Analysis failed');
+        }
+      } catch (error) {
+        stopProgressTracking();
+        reportError(error);
+      }
+    };
+    poll();
+    APP.pollTimer = setInterval(poll, 2000);
+  }
+
+  function renderProgress(status) {
+    if (!status) return;
+    $('#processing-bar').style.width = `${status.progress ?? 0}%`;
+    $('#processing-percent').textContent = `${status.progress ?? 0}%`;
+    $('#processing-step').textContent = status.currentStep ?? '';
+
+    $('#processing-steps').innerHTML = (status.steps ?? [])
+      .map((step) => {
+        const icon = {
+          complete: 'fa-check',
+          in_progress: 'fa-circle-notch spin',
+          failed: 'fa-xmark',
+        }[step.status] ?? 'fa-circle';
+        return `
+          <div class="step-row" data-status="${escapeHtml(step.status)}">
+            <span class="step-dot"><i class="fa-solid ${icon}"></i></span>
+            <span class="step-label flex-1 text-sm">${escapeHtml(step.label)}</span>
+            <span class="text-xs text-[var(--muted-dark)]">${step.percent}%</span>
+          </div>`;
+      })
+      .join('');
+
+    if (status.notes?.length) {
+      $('#processing-notes').innerHTML = status.notes
+        .map((note) => `<p><i class="fa-solid fa-circle-info mr-1.5"></i>${escapeHtml(note)}</p>`)
+        .join('');
+    }
+  }
+
+  async function finishProcessing(projectId) {
+    toast('Analysis complete.', 'success');
+    APP.currentProjectId = projectId;
+    await loadProjects();
+    showPage('keywords');
+  }
+
+  function showProcessingFailure(message) {
+    $('#processing-active').hidden = true;
+    $('#processing-failed').hidden = false;
+    $('#processing-error').textContent = message;
+  }
+
+  async function retryAnalysis() {
+    if (!APP.currentProjectId) return;
+    try {
+      await api(`/projects/${APP.currentProjectId}/analyze`, { method: 'POST', body: {} });
+      resetProcessingView();
+      trackProgress(APP.currentProjectId);
+      toast('Analysis restarted.', 'info');
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  /* ======================================================================
+     Keyword dashboard
+     ====================================================================== */
+
+  async function renderKeywordsPage() {
+    const hasProject = Boolean(APP.currentProjectId);
+    $('#keywords-empty').hidden = hasProject;
+    $('#keywords-content').hidden = !hasProject;
+    if (!hasProject) return;
+
+    try {
+      const project = await api(`/projects/${APP.currentProjectId}`);
+      APP.currentProject = project;
+      $('#sidebar-project').textContent = project.name;
+
+      if (project.status === 'processing') {
+        showPage('processing');
+        trackProgress(project.id);
+        return;
+      }
+      if (project.status === 'failed') {
+        showPage('processing');
+        showProcessingFailure(project.errorMessage ?? 'Analysis failed');
+        return;
+      }
+
+      $('#keywords-title').textContent = project.name;
+      const link = $('#keywords-url');
+      link.textContent = hostOf(project.url);
+      link.href = project.url;
+      $('#keywords-meta').textContent =
+        ` · ${pluralize(project.totalKeywords ?? 0, 'keyword')} · goal: ${goalLabel(project.goal)} · ${formatDate(project.createdAt)}`;
+
+      $('#keywords-summary').innerHTML = summaryCards(project);
+      $('#keywords-themes').innerHTML = themePanels(project);
+      $('#keywords-insights').innerHTML = insightPanels(project);
+      $('#keywords-sources').innerHTML = sourcesPanel(project);
+      renderRadarChart('keywords-radar', project.themes, APP.charts);
+      renderBarChart('keywords-bar', project.themes, APP.charts);
+
+      $('#edit-name').value = project.name;
+      $('#edit-url').value = project.url;
+      $('#edit-linkedin').value = project.linkedin ?? '';
+      $('#edit-twitter').value = project.twitter ?? '';
+      if (APP.currentGoalProjectId !== project.id) {
+        APP.currentGoal = project.goal;
+        APP.currentGoalProjectId = project.id;
+      }
+      APP.editingThemes = false;
+      APP.themeDraft = null;
+      $('#themes-reset').hidden = !project.themesEdited;
+      const editButton = $('[data-action="edit-themes"]');
+      editButton.innerHTML = '<i class="fa-solid fa-pen"></i> Edit keywords';
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        APP.currentProjectId = null;
+        toast('That project no longer exists.', 'error');
+        showPage('dashboard');
+        return;
+      }
+      reportError(error);
+    }
+  }
+
+  function syncThemeDraftInputs() {
+    for (const input of $$('.theme-keyword-input', $('#keywords-themes'))) {
+      const keyword = APP.themeDraft?.[input.dataset.theme]?.[Number(input.dataset.index)];
+      if (keyword) keyword.text = input.value.trim();
+    }
+  }
+
+  function renderThemeEditor() {
+    $('#keywords-themes').innerHTML = themePanels(
+      { themes: APP.themeDraft },
+      { editable: true },
+    );
+  }
+
+  async function editThemes() {
+    if (!APP.currentProject) return;
+    if (!APP.editingThemes) {
+      APP.editingThemes = true;
+      APP.themeDraft = structuredClone(APP.currentProject.themes);
+      renderThemeEditor();
+      $('[data-action="edit-themes"]').innerHTML =
+        '<i class="fa-solid fa-floppy-disk"></i> Save keywords';
+      return;
+    }
+
+    syncThemeDraftInputs();
+    const empty = THEMES.some((theme) =>
+      (APP.themeDraft[theme.key] ?? []).some((keyword) => !keyword.text),
+    );
+    if (empty) {
+      toast('Keyword text cannot be empty.', 'error');
+      return;
+    }
+
+    try {
+      const project = await api(`/projects/${APP.currentProjectId}/themes`, {
+        method: 'PATCH',
+        body: { themes: APP.themeDraft },
+      });
+      APP.currentProject = project;
+      toast('Keyword edits saved.', 'success');
+      await renderKeywordsPage();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  function addKeyword(theme) {
+    if (!APP.editingThemes || !APP.themeDraft?.[theme]) return;
+    syncThemeDraftInputs();
+    APP.themeDraft[theme].push({
+      text: '',
+      relevance: 50,
+      frequency: 1,
+      source: 'User edit',
+    });
+    renderThemeEditor();
+    const inputs = $$(`.theme-keyword-input[data-theme="${theme}"]`);
+    inputs.at(-1)?.focus();
+  }
+
+  function removeKeyword(theme, index) {
+    if (!APP.editingThemes || !APP.themeDraft?.[theme]) return;
+    syncThemeDraftInputs();
+    APP.themeDraft[theme].splice(index, 1);
+    renderThemeEditor();
+  }
+
+  async function resetThemes() {
+    const confirmed = await confirmDialog({
+      title: 'Reset keyword edits?',
+      message: 'Your keyword changes will be discarded and the analysed themes restored.',
+      confirmLabel: 'Reset keywords',
+    });
+    if (!confirmed) return;
+    try {
+      APP.currentProject = await api(`/projects/${APP.currentProjectId}/themes`, {
+        method: 'DELETE',
+      });
+      toast('Analysed keywords restored.', 'success');
+      await renderKeywordsPage();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function saveSources(event, { rerun = false } = {}) {
+    event?.preventDefault();
+    const form = $('#sources-editor');
+    clearFieldErrors(form);
+    if (!APP.currentProjectId) return;
+
+    const patch = {
+      name: $('#edit-name').value.trim(),
+      linkedin: $('#edit-linkedin').value.trim() || null,
+      twitter: $('#edit-twitter').value.trim() || null,
+    };
+    const url = $('#edit-url').value.trim();
+
+    const errors = validateSourceFields({
+      name: patch.name,
+      url,
+      linkedin: patch.linkedin ?? '',
+      twitter: patch.twitter ?? '',
+    });
+    if (errors.length > 0) {
+      applyFieldErrors(form, errors);
+      return;
+    }
+
+    try {
+      await api(`/projects/${APP.currentProjectId}`, { method: 'PUT', body: patch });
+      if (rerun) {
+        await api(`/projects/${APP.currentProjectId}/analyze`, {
+          method: 'POST',
+          body: { url, linkedin: patch.linkedin, twitter: patch.twitter },
+        });
+        toast('Analysis restarted with the updated sources.', 'success');
+        await loadProjects();
+        showPage('processing');
+        trackProgress(APP.currentProjectId);
+        return;
+      }
+      toast('Project updated.', 'success');
+      await loadProjects();
+      renderKeywordsPage();
+    } catch (error) {
+      reportError(error, form);
+    }
+  }
+
+  /* ======================================================================
+     Copy recommendations
+     ====================================================================== */
+
+  async function renderCopyPage() {
+    const project = APP.currentProject;
+    const ready = Boolean(APP.currentProjectId);
+    $('#copy-empty').hidden = ready;
+    $('#copy-content').hidden = !ready;
+    if (!ready) return;
+
+    $('#copy-title').textContent = project?.name ?? '—';
+    $('#copy-goal-tabs').innerHTML = GOALS.map(
+      (goal) => `
+      <button class="goal-tab ${goal.value === APP.currentGoal ? 'is-active' : ''}"
+              data-action="set-goal" data-goal="${goal.value}">${escapeHtml(goal.label)}</button>`,
+    ).join('');
+
+    $('#copy-sections').innerHTML = `
+      <div class="card p-8 text-center text-sm text-[var(--muted)]">
+        <i class="fa-solid fa-circle-notch spin mr-2"></i>Generating copy for ${escapeHtml(goalLabel(APP.currentGoal))}…
+      </div>`;
+
+    try {
+      const copy = await api(`/projects/${APP.currentProjectId}/copy?goal=${APP.currentGoal}`);
+      APP.currentCopy = copy;
+      $('#copy-status').textContent = copy.edited
+        ? copy.stale
+          ? 'Saved edits · source analysis has changed'
+          : 'Saved edits'
+        : 'Generated copy';
+      $('#copy-reset').hidden = !copy.edited;
+      renderCopySections(copy);
+    } catch (error) {
+      $('#copy-sections').innerHTML = '';
+      if (error instanceof ApiError && error.status === 404) {
+        toast(error.message, 'error');
+        showPage('keywords');
+        return;
+      }
+      reportError(error);
+    }
+  }
+
+  function copyList(items, { icon, label, color, interactive = true }) {
+    const rows = items
+      .map(
+        (item) => `
+      <div class="copy-block">
+        <span class="text-sm leading-relaxed text-[var(--cream-dim)]">${escapeHtml(item)}</span>
+        ${interactive
+          ? `<button class="btn btn-quiet flex-none" data-action="copy-text" data-text="${escapeHtml(item)}" title="Copy">
+               <i class="fa-regular fa-copy"></i>
+             </button>`
+          : ''}
+      </div>`,
+      )
+      .join('');
+
+    return `
+      <div class="card p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid ${icon}" style="color:${color}"></i>
+            <h2 class="font-display text-base font-600">${label}</h2>
+          </div>
+          ${interactive
+            ? `<button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml(items.join('\n'))}">
+                 <i class="fa-regular fa-copy"></i> Copy all
+               </button>`
+            : ''}
+        </div>
+        <div class="mt-4 space-y-2">${rows}</div>
+      </div>`;
+  }
+
+  function renderCopySections(copy, { target = '#copy-sections', interactive = true } = {}) {
+    const clusters = copy.adKeywords?.clusters ?? [];
+    const negatives = copy.adKeywords?.negatives ?? [];
+
+    const clusterMarkup = clusters
+      .map(
+        (cluster) => `
+      <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display text-sm font-600">${escapeHtml(cluster.name)}</h3>
+          ${interactive
+            ? `<button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml((cluster.keywords ?? []).join(', '))}">
+                 <i class="fa-regular fa-copy"></i>
+               </button>`
+            : ''}
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          ${(cluster.keywords ?? []).length
+            ? cluster.keywords.map((keyword) => `<span class="tag tag-cool">${escapeHtml(keyword)}</span>`).join('')
+            : '<span class="text-xs text-[var(--muted-dark)]">No keywords in this cluster.</span>'}
+        </div>
+      </div>`,
+      )
+      .join('');
+
+    $(target).innerHTML = `
+      ${copyList(copy.headlines ?? [], { icon: 'fa-heading', label: 'Hero headlines', color: 'var(--lime)', interactive })}
+      ${copyList(copy.subheads ?? [], { icon: 'fa-align-left', label: 'Supporting subheads', color: 'var(--teal)', interactive })}
+      ${copyList(copy.benefits ?? [], { icon: 'fa-circle-check', label: 'Benefit statements', color: 'var(--amber)', interactive })}
+      ${copyList(copy.ctas ?? [], { icon: 'fa-hand-pointer', label: 'Calls to action', color: 'var(--coral)', interactive })}
+
+      <div class="card p-5">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-brands fa-google text-[var(--teal)]"></i>
+          <h2 class="font-display text-base font-600">Google Ads keyword clusters</h2>
+        </div>
+        <div class="mt-4 grid gap-3 md:grid-cols-3">${clusterMarkup}</div>
+      </div>
+
+      ${copyList(copy.adKeywords?.angles ?? [], { icon: 'fa-lightbulb', label: 'Ad message angles', color: 'var(--amber)', interactive })}
+
+      <div class="card p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-ban text-[var(--coral)]"></i>
+            <h2 class="font-display text-base font-600">Negative keywords</h2>
+          </div>
+          ${interactive
+            ? `<button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml(negatives.join(', '))}">
+                 <i class="fa-regular fa-copy"></i> Copy all
+               </button>`
+            : ''}
+        </div>
+        <p class="mt-1 text-xs text-[var(--muted)]">Exclude these to stop paying for research traffic.</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          ${negatives.map((keyword) => `<span class="tag" style="border-color:rgba(255,107,71,0.3);background:rgba(255,107,71,0.08);color:var(--coral)">${escapeHtml(keyword)}</span>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function copyEditorField(name, label, values, maxlength) {
+    return `
+      <div class="card p-5">
+        <label class="field-label" for="copy-edit-${name}">${label}</label>
+        <textarea class="input min-h-32" id="copy-edit-${name}" name="${name}"
+                  data-item-max="${maxlength}" spellcheck="true">${escapeHtml(values.join('\n'))}</textarea>
+        <p class="mt-1.5 text-xs text-[var(--muted)]">One item per line · ${maxlength} characters per item</p>
+      </div>`;
+  }
+
+  function renderCopyEditor(copy) {
+    const clusters = (copy.adKeywords?.clusters ?? [])
+      .map(
+        (cluster, index) => `
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-4" data-copy-cluster>
+          <label class="field-label" for="copy-cluster-name-${index}">Cluster name</label>
+          <input class="input copy-cluster-name" id="copy-cluster-name-${index}" maxlength="80"
+                 value="${escapeHtml(cluster.name)}">
+          <label class="field-label mt-3" for="copy-cluster-keywords-${index}">Keywords</label>
+          <textarea class="input min-h-28 copy-cluster-keywords" id="copy-cluster-keywords-${index}">${escapeHtml((cluster.keywords ?? []).join('\n'))}</textarea>
+          <p class="mt-1.5 text-xs text-[var(--muted)]">One keyword per line</p>
+        </div>`,
+      )
+      .join('');
+
+    $('#copy-sections').innerHTML = `
+      <form class="space-y-5" id="copy-editor">
+        <div class="card flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 class="font-display text-base font-600">Edit recommendations</h2>
+            <p class="mt-1 text-xs text-[var(--muted)]">Changes are saved for ${escapeHtml(goalLabel(APP.currentGoal))} only.</p>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn btn-ghost" type="button" data-action="cancel-copy-edit">Cancel</button>
+            <button class="btn btn-primary" type="submit">
+              <i class="fa-solid fa-floppy-disk"></i> Save copy
+            </button>
+          </div>
+        </div>
+        ${copyEditorField('headlines', 'Hero headlines', copy.headlines ?? [], 120)}
+        ${copyEditorField('subheads', 'Supporting subheads', copy.subheads ?? [], 300)}
+        ${copyEditorField('benefits', 'Benefit statements', copy.benefits ?? [], 300)}
+        ${copyEditorField('ctas', 'Calls to action', copy.ctas ?? [], 80)}
+        <div class="card p-5">
+          <h2 class="font-display text-base font-600">Google Ads keyword clusters</h2>
+          <div class="mt-4 grid gap-3 md:grid-cols-3">${clusters}</div>
+        </div>
+        ${copyEditorField('angles', 'Ad message angles', copy.adKeywords?.angles ?? [], 300)}
+        ${copyEditorField('negatives', 'Negative keywords', copy.adKeywords?.negatives ?? [], 100)}
+      </form>`;
+    $('#copy-editor').addEventListener('submit', saveCopyEdit);
+  }
+
+  function linesFrom(name) {
+    return $(`[name="${name}"]`, $('#copy-editor'))
+      .value.split(/\r?\n/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+  }
+
+  async function saveCopyEdit(event) {
+    event.preventDefault();
+    const payload = {
+      headlines: linesFrom('headlines'),
+      subheads: linesFrom('subheads'),
+      benefits: linesFrom('benefits'),
+      ctas: linesFrom('ctas'),
+      adKeywords: {
+        angles: linesFrom('angles'),
+        negatives: linesFrom('negatives'),
+        clusters: $$('[data-copy-cluster]', $('#copy-editor')).map((cluster) => ({
+          name: $('.copy-cluster-name', cluster).value.trim(),
+          keywords: $('.copy-cluster-keywords', cluster)
+            .value.split(/\r?\n/)
+            .map((value) => value.trim())
+            .filter(Boolean),
+        })),
+      },
+    };
+
+    try {
+      APP.currentCopy = await api(
+        `/projects/${APP.currentProjectId}/copy?goal=${APP.currentGoal}`,
+        { method: 'PUT', body: payload },
+      );
+      toast('Copy edits saved.', 'success');
+      await renderCopyPage();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function resetCopy() {
+    const confirmed = await confirmDialog({
+      title: 'Reset copy edits?',
+      message: `Your saved ${goalLabel(APP.currentGoal)} copy will be replaced by generated recommendations.`,
+      confirmLabel: 'Reset copy',
+    });
+    if (!confirmed) return;
+    try {
+      APP.currentCopy = await api(
+        `/projects/${APP.currentProjectId}/copy?goal=${APP.currentGoal}`,
+        { method: 'DELETE' },
+      );
+      toast('Generated copy restored.', 'success');
+      await renderCopyPage();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function copyToClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Copied to clipboard.', 'success', 2000);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+      toast('Copied to clipboard.', 'success', 2000);
+    }
+  }
+
+  /* ======================================================================
+     Exports
+     ====================================================================== */
+
+  async function downloadExport(path, fallbackName) {
+    try {
+      const response = await api(path, { raw: true });
+      const disposition = response.headers.get('content-disposition') ?? '';
+      const match = /filename="?([^";]+)"?/i.exec(disposition);
+      downloadBlob(await response.blob(), match?.[1] ?? fallbackName);
+      toast('Download started.', 'success');
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function shareReport() {
+    if (!APP.currentProjectId) return;
+    try {
+      const share = await api(`/projects/${APP.currentProjectId}/share`, { method: 'POST' });
+      const url = new URL(share.path, window.location.origin).href;
+      const button = $('[data-action="share-report"]');
+      button.dataset.sharePath = share.path;
+      button.title = url;
+      button.innerHTML = '<i class="fa-solid fa-check"></i> Link copied';
+      $('#revoke-share').hidden = false;
+      await copyToClipboard(url);
+      setTimeout(() => {
+        button.innerHTML = '<i class="fa-solid fa-share-nodes"></i> Share';
+      }, 2500);
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function revokeShare() {
+    const confirmed = await confirmDialog({
+      title: 'Revoke shared link?',
+      message: 'Anyone using the current link will no longer be able to open this report.',
+      confirmLabel: 'Revoke link',
+    });
+    if (!confirmed) return;
+    try {
+      await api(`/projects/${APP.currentProjectId}/share`, { method: 'DELETE' });
+      const button = $('[data-action="share-report"]');
+      delete button.dataset.sharePath;
+      button.removeAttribute('title');
+      $('#revoke-share').hidden = true;
+      toast('Shared link revoked.', 'success');
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function loadSharedReport(token) {
+    navigate('share');
+    $('#shared-loading').hidden = false;
+    $('#shared-unavailable').hidden = true;
+    $('#shared-report').hidden = true;
+    try {
+      const report = await api(`/shared/${encodeURIComponent(token)}`, { auth: false });
+      const analysis = {
+        ...report.project,
+        themes: report.themes,
+        insights: report.insights,
+        sources: report.sources,
+      };
+      $('#shared-title').textContent = report.project.name;
+      const link = $('#shared-url');
+      link.textContent = hostOf(report.project.url);
+      link.href = report.project.url;
+      $('#shared-meta').textContent =
+        ` · ${pluralize(report.project.totalKeywords ?? 0, 'keyword')} · goal: ${goalLabel(report.project.goal)}`;
+      $('#shared-summary').innerHTML = summaryCards(analysis);
+      $('#shared-themes').innerHTML = themePanels(analysis);
+      $('#shared-insights').innerHTML = insightPanels(analysis);
+      $('#shared-sources').innerHTML = sourcesPanel(analysis);
+      renderRadarChart('shared-radar', report.themes, APP.sharedCharts);
+      renderBarChart('shared-bar', report.themes, APP.sharedCharts);
+      renderCopySections(report.copy, { target: '#shared-copy', interactive: false });
+      document.title = `${report.project.name} — Shared Convert report`;
+      $('#shared-report').hidden = false;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) reportError(error);
+      $('#shared-unavailable').hidden = false;
+    } finally {
+      $('#shared-loading').hidden = true;
+    }
+  }
+
+  /* ======================================================================
+     Settings
+     ====================================================================== */
+
+  async function loadProfile() {
+    try {
+      const user = await api('/auth/me');
+      APP.user = user;
+      localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
+      renderSidebarUser();
+      $('#settings-name').value = user.name;
+      $('#settings-email').value = user.email;
+      $('#settings-plan').textContent = `${user.plan ?? 'free'} plan`;
+      $('#settings-member-since').textContent = `Joined ${formatDate(user.createdAt)}`;
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    const form = event.target;
+    clearFieldErrors(form);
+    try {
+      const user = await api('/user/profile', { method: 'PUT', body: { name: $('#settings-name').value.trim() } });
+      APP.user = user;
+      localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
+      renderSidebarUser();
+      toast('Profile updated.', 'success');
+    } catch (error) {
+      reportError(error, form);
+    }
+  }
+
+  async function deleteAllProjects() {
+    const confirmed = await confirmDialog({
+      title: 'Delete all projects?',
+      message: 'Every analysis in this workspace will be removed. Your account stays active.',
+      confirmLabel: 'Delete all',
+    });
+    if (!confirmed) return;
+    try {
+      const result = await api('/projects', { method: 'DELETE' });
+      APP.projects = [];
+      APP.currentProjectId = null;
+      APP.currentProject = null;
+      $('#sidebar-project').textContent = 'None selected';
+      renderProjects();
+      toast(`${pluralize(result.count ?? 0, 'project')} deleted.`, 'success');
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function deleteAccount() {
+    const confirmed = await confirmDialog({
+      title: 'Delete your account?',
+      message: 'This removes your account, every project, and all analysis data. It cannot be undone.',
+      confirmLabel: 'Delete everything',
+    });
+    if (!confirmed) return;
+    try {
+      await api('/user/data', { method: 'DELETE' });
+      clearSession();
+      navigate('landing');
+      toast('Your account and data were deleted.', 'info');
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  /* ======================================================================
+     Event wiring
+     ====================================================================== */
+
+  const ACTIONS = {
+    'open-auth': (target) => openAuth(target.dataset.mode ?? 'signup'),
+    'close-auth': () => closeAuth(),
+    'switch-auth-mode': () => openAuth(APP.authMode === 'signup' ? 'login' : 'signup'),
+    'show-page': (target) => showPage(target.dataset.page),
+    'toggle-sidebar': () => openSidebar(),
+    'close-sidebar': () => closeSidebar(),
+    logout: () => logout(),
+    'refresh-projects': () => loadProjects(),
+    'open-project': (target) => openProject(target.dataset.id),
+    'delete-project': (target) => deleteProject(target.dataset.id, target.dataset.name),
+    'delete-current-project': async () => {
+      const project = APP.currentProject;
+      if (!project) return;
+      if (await deleteProject(project.id, project.name)) showPage('dashboard');
+    },
+    'retry-analysis': () => retryAnalysis(),
+    'rerun-analysis': (target, event) => saveSources(event, { rerun: true }),
+    'toggle-sources-editor': () => {
+      const editor = $('#sources-editor');
+      editor.hidden = !editor.hidden;
+    },
+    'edit-themes': () => editThemes(),
+    'add-keyword': (target) => addKeyword(target.dataset.theme),
+    'remove-keyword': (target) =>
+      removeKeyword(target.dataset.theme, Number(target.dataset.index)),
+    'reset-themes': () => resetThemes(),
+    'set-goal': (target) => {
+      APP.currentGoal = target.dataset.goal;
+      renderCopyPage();
+    },
+    'edit-copy': () => APP.currentCopy && renderCopyEditor(APP.currentCopy),
+    'cancel-copy-edit': () => APP.currentCopy && renderCopySections(APP.currentCopy),
+    'reset-copy': () => resetCopy(),
+    'copy-text': (target) => copyToClipboard(target.dataset.text ?? ''),
+    'share-report': () => shareReport(),
+    'revoke-share': () => revokeShare(),
+    'export-csv': () => downloadExport(`/projects/${APP.currentProjectId}/export/csv`, 'keywords.csv'),
+    'export-report': () =>
+      downloadExport(
+        `/projects/${APP.currentProjectId}/export/report?goal=${APP.currentGoal}`,
+        'copy_report.txt',
+      ),
+    'guest-export-csv': () => exportGuestCsv(),
+    'confirm-cancel': () => settleConfirm(false),
+    'confirm-accept': () => settleConfirm(true),
+    'delete-all-projects': () => deleteAllProjects(),
+    'delete-account': () => deleteAccount(),
+  };
+
+  document.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-action]');
+    if (!target) return;
+    const handler = ACTIONS[target.dataset.action];
+    if (!handler) return;
+    event.preventDefault();
+    handler(target, event);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (!$('#auth-modal').hidden) closeAuth();
+    if (!$('#confirm-modal').hidden) settleConfirm(false);
+  });
+
+  $('#auth-modal').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) closeAuth();
+  });
+  $('#confirm-modal').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) settleConfirm(false);
+  });
+
+  $('#guest-form').addEventListener('submit', submitGuestAnalysis);
+  $('#auth-form').addEventListener('submit', submitAuth);
+  $('#project-form').addEventListener('submit', submitProject);
+  $('#sources-editor').addEventListener('submit', (event) => saveSources(event));
+  $('#profile-form').addEventListener('submit', saveProfile);
+
+  /* ======================================================================
+     Boot
+     ====================================================================== */
+
+  async function init() {
+    const sharedMatch = /^\/share\/([^/]+)\/?$/.exec(window.location.pathname);
+    if (sharedMatch) {
+      await loadSharedReport(decodeURIComponent(sharedMatch[1]));
+      return;
+    }
+
+    renderGoalOptions();
+
+    if (!loadSession()) {
+      navigate('landing');
+      if (window.location.hash === '#signup') openAuth('signup');
+      return;
+    }
+
+    // Validate the stored token before showing the app shell.
+    try {
+      APP.user = await api('/auth/me');
+      localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(APP.user));
+      renderSidebarUser();
+      navigate('app');
+      showPage('dashboard');
+    } catch {
+      clearSession();
+      navigate('landing');
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

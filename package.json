@@ -1,0 +1,31 @@
+{
+  "name": "convert",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Convert — turn a customer's website and social presence into landing-page keywords and copy angles",
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node server/src/server.js",
+    "dev": "node --watch server/src/server.js",
+    "migrate": "node server/scripts/migrate.js",
+    "test": "node --test --test-concurrency=1 \"server/test/**/*.test.js\"",
+    "test:postgres": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://convert:convert@127.0.0.1:5432/convert_test} node --test --test-concurrency=1 \"server/test/**/*.test.js\"",
+    "fixture-site": "node server/test/fixtures/serve-fixture-site.js",
+    "test:browser": "node server/test/browser/e2e.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "better-sqlite3": "^12.11.1",
+    "cheerio": "^1.1.2",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.3",
+    "zod": "^4.1.5"
+  }
+}
