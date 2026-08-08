@@ -4,9 +4,11 @@ import config from '../config.js';
 import { ApiError } from '../lib/errors.js';
 import {
   createProjectSchema,
+  copyEditSchema,
   goalQuerySchema,
   listProjectsQuerySchema,
   reanalyzeSchema,
+  themeEditSchema,
   updateProjectSchema,
   validateBody,
   validateQuery,
@@ -43,6 +45,30 @@ function requireCompleteAnalysis(project) {
         : 'Analysis is not complete yet',
     );
   }
+}
+
+function generatedCopy(project, goal) {
+  return generateCopyRecommendations({
+    themes: project.themes,
+    insights: project.insights,
+    goal,
+    companyName: project.sources?.companyName ?? project.name,
+  });
+}
+
+async function copyForGoal(projects, project, userId, goal) {
+  const generated = generatedCopy(project, goal);
+  const edit = await projects.findCopyEdit(project.id, userId, goal);
+  if (!edit) return { projectId: project.id, ...generated, edited: false, stale: false };
+  return {
+    projectId: project.id,
+    goal: generated.goal,
+    goalLabel: generated.goalLabel,
+    ...edit.payload,
+    edited: true,
+    stale: edit.stale,
+    editedAt: edit.updatedAt,
+  };
 }
 
 export function createProjectsRouter({
@@ -186,6 +212,7 @@ export function createProjectsRouter({
             ? await projects.updateMetadata(project.id, req.user.id, patch)
             : project;
 
+        await projects.markCopyEditsStale(project.id, req.user.id);
         await projects.clearAnalysisResult(project.id);
         await projects.setStatus(project.id, 'processing', null);
 
@@ -273,13 +300,93 @@ export function createProjectsRouter({
     try {
       const project = await loadOwnedProject(projects, req.params.id, req.user.id);
       requireCompleteAnalysis(project);
-      const copy = generateCopyRecommendations({
-        themes: project.themes,
-        insights: project.insights,
-        goal: req.validatedQuery.goal,
-        companyName: project.sources?.companyName ?? project.name,
-      });
-      res.json({ projectId: project.id, ...copy });
+      res.json(await copyForGoal(projects, project, req.user.id, req.validatedQuery.goal));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.put(
+    '/:id/copy',
+    requireAuth,
+    validateQuery(goalQuerySchema),
+    validateBody(copyEditSchema),
+    async (req, res, next) => {
+      try {
+        const project = await loadOwnedProject(projects, req.params.id, req.user.id);
+        requireCompleteAnalysis(project);
+        await projects.saveCopyEdit(
+          project.id,
+          req.user.id,
+          req.validatedQuery.goal,
+          req.validated,
+        );
+        res.json(await copyForGoal(projects, project, req.user.id, req.validatedQuery.goal));
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.delete(
+    '/:id/copy',
+    requireAuth,
+    validateQuery(goalQuerySchema),
+    async (req, res, next) => {
+      try {
+        const project = await loadOwnedProject(projects, req.params.id, req.user.id);
+        requireCompleteAnalysis(project);
+        await projects.resetCopyEdit(project.id, req.user.id, req.validatedQuery.goal);
+        res.json(await copyForGoal(projects, project, req.user.id, req.validatedQuery.goal));
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.patch(
+    '/:id/themes',
+    requireAuth,
+    validateBody(themeEditSchema),
+    async (req, res, next) => {
+      try {
+        const project = await loadOwnedProject(projects, req.params.id, req.user.id);
+        requireCompleteAnalysis(project);
+        await projects.saveThemeEdit(project.id, req.user.id, req.validated.themes);
+        res.json(await projects.findById(project.id, req.user.id));
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  router.delete('/:id/themes', requireAuth, async (req, res, next) => {
+    try {
+      const project = await loadOwnedProject(projects, req.params.id, req.user.id);
+      requireCompleteAnalysis(project);
+      await projects.resetThemeEdit(project.id, req.user.id);
+      res.json(await projects.findById(project.id, req.user.id));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/:id/share', requireAuth, async (req, res, next) => {
+    try {
+      const project = await loadOwnedProject(projects, req.params.id, req.user.id);
+      requireCompleteAnalysis(project);
+      const share = await projects.getOrCreateShare(project.id, req.user.id);
+      res.status(201).json({ ...share, path: `/share/${share.token}` });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete('/:id/share', requireAuth, async (req, res, next) => {
+    try {
+      await loadOwnedProject(projects, req.params.id, req.user.id);
+      await projects.revokeShare(req.params.id, req.user.id);
+      res.json({ message: 'Share link revoked' });
     } catch (error) {
       next(error);
     }
@@ -309,12 +416,12 @@ export function createProjectsRouter({
       try {
         const project = await loadOwnedProject(projects, req.params.id, req.user.id);
         requireCompleteAnalysis(project);
-        const copy = generateCopyRecommendations({
-          themes: project.themes,
-          insights: project.insights,
-          goal: req.validatedQuery.goal,
-          companyName: project.sources?.companyName ?? project.name,
-        });
+        const copy = await copyForGoal(
+          projects,
+          project,
+          req.user.id,
+          req.validatedQuery.goal,
+        );
         const report = copyRecommendationsToReport({
           project,
           copy,

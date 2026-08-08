@@ -66,7 +66,14 @@ export async function withApp(body, { analysisOptions } = {}) {
     analysisOptions: { fetchImpl: offlineFetch, ...analysisOptions },
   });
   // A shared Postgres database persists between tests, so start each one clean.
-  for (const table of ['analysis_results', 'projects', 'users']) {
+  for (const table of [
+    'project_shares',
+    'project_copy_edits',
+    'project_theme_edits',
+    'analysis_results',
+    'projects',
+    'users',
+  ]) {
     await app.locals.db.query(`DELETE FROM ${table}`);
   }
   const server = app.listen(0);

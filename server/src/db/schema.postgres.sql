@@ -40,3 +40,26 @@ CREATE TABLE IF NOT EXISTS analysis_results (
   total_keywords INTEGER DEFAULT 0,
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS project_theme_edits (
+  project_id UUID PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  themes     JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS project_copy_edits (
+  project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  goal       VARCHAR(20) NOT NULL CHECK (goal IN ('demo','leads','purchase','awareness')),
+  payload    JSONB NOT NULL,
+  stale      BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, goal)
+);
+
+CREATE TABLE IF NOT EXISTS project_shares (
+  project_id UUID PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  token      VARCHAR(128) NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_shares_token ON project_shares(token);

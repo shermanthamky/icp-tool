@@ -149,3 +149,64 @@ export const listProjectsQuerySchema = z.object({
 export const goalQuerySchema = z.object({
   goal: goalSchema,
 });
+
+const copyLine = (label, max) =>
+  trimmed(
+    z
+      .string()
+      .min(1, `${label} cannot be empty`)
+      .max(max, `${label} must be ${max} characters or fewer`),
+  );
+
+const copyLines = (label, { min = 1, max, itemMax }) =>
+  z
+    .array(copyLine(label, itemMax))
+    .min(min, `Provide at least ${min} ${label.toLowerCase()}`)
+    .max(max, `Provide no more than ${max} ${label.toLowerCase()}`);
+
+export const copyEditSchema = z
+  .object({
+    headlines: copyLines('Headline', { max: 10, itemMax: 120 }),
+    subheads: copyLines('Subhead', { max: 10, itemMax: 300 }),
+    benefits: copyLines('Benefit', { max: 12, itemMax: 300 }),
+    ctas: copyLines('Call to action', { max: 10, itemMax: 80 }),
+    adKeywords: z
+      .object({
+        angles: copyLines('Ad angle', { max: 10, itemMax: 300 }),
+        negatives: copyLines('Negative keyword', { min: 0, max: 100, itemMax: 100 }),
+        clusters: z
+          .array(
+            z
+              .object({
+                name: copyLine('Cluster name', 80),
+                keywords: copyLines('Cluster keyword', { min: 0, max: 30, itemMax: 100 }),
+              })
+              .strict(),
+          )
+          .min(1, 'Provide at least one keyword cluster')
+          .max(10, 'Provide no more than 10 keyword clusters'),
+      })
+      .strict(),
+  })
+  .strict();
+
+const themeKeywordSchema = z
+  .object({
+    text: copyLine('Keyword', 120),
+    relevance: z.number().min(0).max(100).default(50),
+    frequency: z.number().int().min(0).max(1_000_000).default(1),
+    source: copyLine('Keyword source', 500).default('User edit'),
+  })
+  .strict();
+
+const themesShape = Object.fromEntries(
+  ['painPoints', 'outcomes', 'features', 'industries', 'audienceRoles', 'differentiators'].map(
+    (key) => [key, z.array(themeKeywordSchema).max(50, 'Each theme is limited to 50 keywords')],
+  ),
+);
+
+export const themeEditSchema = z
+  .object({
+    themes: z.object(themesShape).strict(),
+  })
+  .strict();

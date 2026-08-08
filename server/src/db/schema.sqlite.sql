@@ -39,3 +39,26 @@ CREATE TABLE IF NOT EXISTS analysis_results (
   total_keywords INTEGER DEFAULT 0,
   created_at     TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS project_theme_edits (
+  project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  themes     TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS project_copy_edits (
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  goal       TEXT NOT NULL CHECK (goal IN ('demo','leads','purchase','awareness')),
+  payload    TEXT NOT NULL,
+  stale      INTEGER NOT NULL DEFAULT 0 CHECK (stale IN (0, 1)),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, goal)
+);
+
+CREATE TABLE IF NOT EXISTS project_shares (
+  project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+  token      TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_shares_token ON project_shares(token);

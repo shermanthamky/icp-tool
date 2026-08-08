@@ -10,6 +10,9 @@
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE analysis_results ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_theme_edits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_copy_edits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_shares ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Users can view own profile" ON users
   FOR SELECT USING (auth.uid() = id);
@@ -28,3 +31,12 @@ CREATE POLICY "System can insert results" ON analysis_results
 
 CREATE POLICY "System can update results" ON analysis_results
   FOR UPDATE USING (true);
+
+CREATE POLICY "Users can manage own theme edits" ON project_theme_edits
+  FOR ALL USING (auth.uid() = (SELECT user_id FROM projects WHERE id = project_id));
+
+CREATE POLICY "Users can manage own copy edits" ON project_copy_edits
+  FOR ALL USING (auth.uid() = (SELECT user_id FROM projects WHERE id = project_id));
+
+CREATE POLICY "Users can manage own share links" ON project_shares
+  FOR ALL USING (auth.uid() = (SELECT user_id FROM projects WHERE id = project_id));

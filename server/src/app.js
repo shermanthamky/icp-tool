@@ -11,6 +11,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createUserRouter } from './routes/user.js';
 import { createProjectsRouter } from './routes/projects.js';
 import { createGuestRouter } from './routes/guest.js';
+import { createSharedRouter } from './routes/shared.js';
 import { progressTracker } from './services/analysis/progress.js';
 import { THEME_META } from './services/analysis/themes.js';
 import { GOAL_META } from './services/copy.js';
@@ -41,6 +42,11 @@ export async function createApp({ db = createDb(), tracker = progressTracker, an
     limit: config.rateLimits.authAttemptsPerHour,
     keyFor: (req) => `auth:${clientIp(req)}`,
     message: 'Too many attempts. Please try again later.',
+  });
+  const sharedLimiter = createRateLimiter({
+    limit: config.rateLimits.sharedReportsPerHour,
+    keyFor: (req) => `shared:${clientIp(req)}`,
+    message: 'Too many shared reports requested. Please try again later.',
   });
 
   const app = express();
@@ -74,6 +80,7 @@ export async function createApp({ db = createDb(), tracker = progressTracker, an
     createProjectsRouter({ projects, requireAuth, analysisLimiter, tracker, analysisOptions }),
   );
   api.use('/guest', createGuestRouter({ guestLimiter, analysisOptions }));
+  api.use('/shared', createSharedRouter({ projects, sharedLimiter }));
 
   // The frontend calls /v1; /api/v1 is accepted for reverse-proxy setups.
   app.use('/v1', api);
@@ -99,7 +106,7 @@ export async function createApp({ db = createDb(), tracker = progressTracker, an
   app.locals.db = db;
   app.locals.users = users;
   app.locals.projects = projects;
-  app.locals.limiters = { guestLimiter, analysisLimiter, authLimiter };
+  app.locals.limiters = { guestLimiter, analysisLimiter, authLimiter, sharedLimiter };
   app.locals.tracker = tracker;
 
   return app;

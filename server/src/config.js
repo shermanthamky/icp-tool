@@ -70,6 +70,7 @@ export const config = {
     // Section 2.8: authenticated analyses are limited per user.
     userAnalysesPerHour: int(process.env.USER_ANALYSES_PER_HOUR, 20),
     authAttemptsPerHour: int(process.env.AUTH_ATTEMPTS_PER_HOUR, 60),
+    sharedReportsPerHour: int(process.env.SHARED_REPORTS_PER_HOUR, 120),
   },
 
   analysis: {
