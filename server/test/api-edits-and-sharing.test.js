@@ -60,6 +60,31 @@ test('copy edits are saved per goal, exported, and reset to generated copy', asy
   });
 });
 
+test('a copy response can be edited and sent straight back', async () => {
+  await withApp(async (context) => {
+    const account = await signup(context);
+    const { project } = await createAnalysedProject(context, account.token);
+    const path = `/projects/${project.id}/copy?goal=leads`;
+
+    // The obvious client flow is GET, tweak, PUT. The response carries fields the
+    // server owns (projectId, goal, edited, ...) and echoing them must be accepted.
+    const generated = await context.request(path, { token: account.token });
+    const payload = { ...generated.body, ctas: ['Talk to sales', ...generated.body.ctas.slice(1)] };
+
+    const saved = await context.request(path, { method: 'PUT', token: account.token, body: payload });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.equal(saved.body.ctas[0], 'Talk to sales');
+    assert.equal(saved.body.edited, true);
+
+    const unknownField = await context.request(path, {
+      method: 'PUT',
+      token: account.token,
+      body: { ...payload, headlinez: ['typo'] },
+    });
+    assert.equal(unknownField.status, 400, 'a genuinely unknown key is still rejected');
+  });
+});
+
 test('keyword themes support add, edit, remove, CSV export, and reset', async () => {
   await withApp(async (context) => {
     const account = await signup(context);

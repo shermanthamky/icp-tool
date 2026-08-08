@@ -164,7 +164,20 @@ const copyLines = (label, { min = 1, max, itemMax }) =>
     .min(min, `Provide at least ${min} ${label.toLowerCase()}`)
     .max(max, `Provide no more than ${max} ${label.toLowerCase()}`);
 
+/**
+ * Server-owned fields that GET /projects/:id/copy returns. A client that edits
+ * that response and sends it straight back should not be rejected for echoing
+ * them, but anything else unrecognised is still an error worth reporting.
+ */
+const COPY_RESPONSE_METADATA = ['projectId', 'goal', 'goalLabel', 'edited', 'stale', 'editedAt'];
+
 export const copyEditSchema = z
+  .preprocess((value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    const body = { ...value };
+    for (const field of COPY_RESPONSE_METADATA) delete body[field];
+    return body;
+  }, z
   .object({
     headlines: copyLines('Headline', { max: 10, itemMax: 120 }),
     subheads: copyLines('Subhead', { max: 10, itemMax: 300 }),
@@ -188,7 +201,7 @@ export const copyEditSchema = z
       })
       .strict(),
   })
-  .strict();
+  .strict());
 
 const themeKeywordSchema = z
   .object({

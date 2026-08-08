@@ -29,10 +29,6 @@ function mapSummary(row) {
 }
 
 /**
- * Full project payload for GET /projects/:id. Themes and insights are null while
- * an analysis is in flight, which is the contract the frontend polls against.
- */
-/**
  * Postgres JSONB does not preserve object key order, so themes are rebuilt in the
  * documented order to keep responses identical across storage drivers.
  */
@@ -43,6 +39,11 @@ function orderThemes(themes) {
   return ordered;
 }
 
+/**
+ * Full project payload for GET /projects/:id. Themes and insights are null while
+ * an analysis is in flight, which is the contract the frontend polls against.
+ * User edits are overlaid here so the analysed original stays resettable.
+ */
 function mapFull(row) {
   const summary = mapSummary(row);
   if (!summary) return null;
