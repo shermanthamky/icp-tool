@@ -732,6 +732,67 @@
 </div>
 
 <!-- ==========================================================================
+     SHARED REPORT VIEW
+     ========================================================================== -->
+<div id="view-share" class="min-h-screen" hidden>
+  <header class="border-b border-[var(--border)] bg-[var(--bg-soft)]">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4">
+      <a class="flex items-center gap-2.5" href="/">
+        <span class="grid h-8 w-8 place-items-center rounded-lg bg-[var(--lime)] text-[#12140A]">
+          <i class="fa-solid fa-bolt text-sm"></i>
+        </span>
+        <span class="font-display text-lg font-600">Convert</span>
+      </a>
+      <a class="btn btn-primary" href="/#signup">Create your own report</a>
+    </div>
+  </header>
+  <div class="border-b border-[rgba(212,255,63,0.25)] bg-[rgba(212,255,63,0.08)] px-5 py-3 text-center text-sm text-[var(--lime)]">
+    <i class="fa-solid fa-eye mr-2"></i>Read-only shared report
+  </div>
+  <main class="mx-auto max-w-6xl px-5 py-8">
+    <div id="shared-loading" class="card p-10 text-center text-sm text-[var(--muted)]">
+      <i class="fa-solid fa-circle-notch spin mr-2"></i>Loading shared report…
+    </div>
+    <div id="shared-unavailable" class="card p-10 text-center" hidden>
+      <i class="fa-solid fa-link-slash text-2xl text-[var(--coral)]"></i>
+      <h1 class="mt-4 font-display text-2xl font-700">This link is no longer available</h1>
+      <p class="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
+        The report owner may have revoked it, or the link may be incorrect.
+      </p>
+      <a class="btn btn-primary mt-5" href="/#signup">Create a free report</a>
+    </div>
+    <div id="shared-report" hidden>
+      <p class="label-eyebrow">Keyword and copy report</p>
+      <h1 class="mt-3 font-display text-3xl font-700" id="shared-title">—</h1>
+      <p class="mt-1.5 text-sm text-[var(--muted)]">
+        <a class="underline decoration-dotted hover:text-[var(--cream)]" id="shared-url" target="_blank" rel="noopener noreferrer">—</a>
+        <span id="shared-meta"></span>
+      </p>
+      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="shared-summary"></div>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2">
+        <div class="card p-5">
+          <h2 class="font-display text-base font-600">Theme strength</h2>
+          <div class="mt-4 h-[300px]"><canvas id="shared-radar"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <h2 class="font-display text-base font-600">Priority keywords</h2>
+          <div class="mt-4 h-[300px]"><canvas id="shared-bar"></canvas></div>
+        </div>
+      </div>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2" id="shared-themes"></div>
+      <div class="mt-6 grid gap-5 lg:grid-cols-2" id="shared-insights"></div>
+      <div class="mt-6" id="shared-sources"></div>
+      <div class="mt-10 flex items-center gap-3">
+        <span class="h-px flex-1 bg-[var(--border)]"></span>
+        <span class="label-eyebrow">Copy recommendations</span>
+        <span class="h-px flex-1 bg-[var(--border)]"></span>
+      </div>
+      <div class="mt-6 space-y-5" id="shared-copy"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ==========================================================================
      APP VIEW — authenticated shell
      ========================================================================== -->
 <div id="view-app" class="min-h-screen lg:flex" hidden>
@@ -946,6 +1007,18 @@
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
+            <button class="btn btn-ghost" data-action="share-report">
+              <i class="fa-solid fa-share-nodes"></i> Share
+            </button>
+            <button class="btn btn-ghost" id="revoke-share" data-action="revoke-share" hidden>
+              <i class="fa-solid fa-link-slash"></i> Revoke link
+            </button>
+            <button class="btn btn-ghost" data-action="edit-themes">
+              <i class="fa-solid fa-pen"></i> Edit keywords
+            </button>
+            <button class="btn btn-ghost" id="themes-reset" data-action="reset-themes" hidden>
+              <i class="fa-solid fa-rotate-left"></i> Reset keywords
+            </button>
             <button class="btn btn-ghost" data-action="toggle-sources-editor">
               <i class="fa-solid fa-sliders"></i> Sources
             </button>
@@ -1049,6 +1122,15 @@
         </div>
 
         <div class="mt-6 flex flex-wrap items-center gap-2" id="copy-goal-tabs"></div>
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <p class="mr-auto text-xs text-[var(--muted)]" id="copy-status"></p>
+          <button class="btn btn-ghost" data-action="edit-copy">
+            <i class="fa-solid fa-pen"></i> Edit copy
+          </button>
+          <button class="btn btn-ghost" id="copy-reset" data-action="reset-copy" hidden>
+            <i class="fa-solid fa-rotate-left"></i> Reset copy
+          </button>
+        </div>
 
         <div class="mt-6 space-y-5" id="copy-sections"></div>
       </div>
@@ -1237,7 +1319,11 @@
     charts: {},
     guestAnalysis: null,
     guestCharts: {},
+    sharedCharts: {},
     currentProject: null,
+    currentCopy: null,
+    editingThemes: false,
+    themeDraft: null,
     currentPage: 'dashboard',
     pollTimer: null,
     eventSource: null,
@@ -1529,6 +1615,7 @@
     APP.currentView = view;
     $('#view-landing').hidden = view !== 'landing';
     $('#view-app').hidden = view !== 'app';
+    $('#view-share').hidden = view !== 'share';
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -1896,11 +1983,26 @@
       .join('');
   }
 
-  function themePanels(analysis) {
+  function themePanels(analysis, { editable = false } = {}) {
     const themes = analysis.themes ?? {};
     return THEMES.map((theme) => {
       const keywords = themes[theme.key] ?? [];
-      const tags = keywords.length
+      const tags = editable
+        ? keywords
+            .map(
+              (keyword, index) => `
+            <div class="flex items-center gap-2">
+              <input class="input theme-keyword-input" maxlength="120"
+                     data-theme="${theme.key}" data-index="${index}" value="${escapeHtml(keyword.text)}"
+                     aria-label="${escapeHtml(theme.label)} keyword">
+              <button class="btn btn-quiet flex-none" data-action="remove-keyword"
+                      data-theme="${theme.key}" data-index="${index}" title="Remove keyword">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>`,
+            )
+            .join('')
+        : keywords.length
         ? keywords
             .map(
               (keyword) => `
@@ -1922,7 +2024,14 @@
           </div>
           <span class="badge">${pluralize(keywords.length, 'term')}</span>
         </div>
-        <div class="mt-4 flex flex-wrap gap-2">${tags}</div>
+        <div class="mt-4 ${editable ? 'space-y-2' : 'flex flex-wrap gap-2'}">
+          ${tags || '<p class="text-sm text-[var(--muted-dark)]">No keywords in this theme.</p>'}
+        </div>
+        ${editable
+          ? `<button class="btn btn-quiet mt-3" data-action="add-keyword" data-theme="${theme.key}">
+               <i class="fa-solid fa-plus"></i> Add keyword
+             </button>`
+          : ''}
       </div>`;
     }).join('');
   }
@@ -2447,6 +2556,11 @@
       $('#edit-linkedin').value = project.linkedin ?? '';
       $('#edit-twitter').value = project.twitter ?? '';
       APP.currentGoal = project.goal;
+      APP.editingThemes = false;
+      APP.themeDraft = null;
+      $('#themes-reset').hidden = !project.themesEdited;
+      const editButton = $('[data-action="edit-themes"]');
+      editButton.innerHTML = '<i class="fa-solid fa-pen"></i> Edit keywords';
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
         APP.currentProjectId = null;
@@ -2454,6 +2568,92 @@
         showPage('dashboard');
         return;
       }
+      reportError(error);
+    }
+  }
+
+  function syncThemeDraftInputs() {
+    for (const input of $$('.theme-keyword-input', $('#keywords-themes'))) {
+      const keyword = APP.themeDraft?.[input.dataset.theme]?.[Number(input.dataset.index)];
+      if (keyword) keyword.text = input.value.trim();
+    }
+  }
+
+  function renderThemeEditor() {
+    $('#keywords-themes').innerHTML = themePanels(
+      { themes: APP.themeDraft },
+      { editable: true },
+    );
+  }
+
+  async function editThemes() {
+    if (!APP.currentProject) return;
+    if (!APP.editingThemes) {
+      APP.editingThemes = true;
+      APP.themeDraft = structuredClone(APP.currentProject.themes);
+      renderThemeEditor();
+      $('[data-action="edit-themes"]').innerHTML =
+        '<i class="fa-solid fa-floppy-disk"></i> Save keywords';
+      return;
+    }
+
+    syncThemeDraftInputs();
+    const empty = THEMES.some((theme) =>
+      (APP.themeDraft[theme.key] ?? []).some((keyword) => !keyword.text),
+    );
+    if (empty) {
+      toast('Keyword text cannot be empty.', 'error');
+      return;
+    }
+
+    try {
+      const project = await api(`/projects/${APP.currentProjectId}/themes`, {
+        method: 'PATCH',
+        body: { themes: APP.themeDraft },
+      });
+      APP.currentProject = project;
+      toast('Keyword edits saved.', 'success');
+      await renderKeywordsPage();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  function addKeyword(theme) {
+    if (!APP.editingThemes || !APP.themeDraft?.[theme]) return;
+    syncThemeDraftInputs();
+    APP.themeDraft[theme].push({
+      text: '',
+      relevance: 50,
+      frequency: 1,
+      source: 'User edit',
+    });
+    renderThemeEditor();
+    const inputs = $$(`.theme-keyword-input[data-theme="${theme}"]`);
+    inputs.at(-1)?.focus();
+  }
+
+  function removeKeyword(theme, index) {
+    if (!APP.editingThemes || !APP.themeDraft?.[theme]) return;
+    syncThemeDraftInputs();
+    APP.themeDraft[theme].splice(index, 1);
+    renderThemeEditor();
+  }
+
+  async function resetThemes() {
+    const confirmed = await confirmDialog({
+      title: 'Reset keyword edits?',
+      message: 'Your keyword changes will be discarded and the analysed themes restored.',
+      confirmLabel: 'Reset keywords',
+    });
+    if (!confirmed) return;
+    try {
+      APP.currentProject = await api(`/projects/${APP.currentProjectId}/themes`, {
+        method: 'DELETE',
+      });
+      toast('Analysed keywords restored.', 'success');
+      await renderKeywordsPage();
+    } catch (error) {
       reportError(error);
     }
   }
@@ -2528,6 +2728,13 @@
 
     try {
       const copy = await api(`/projects/${APP.currentProjectId}/copy?goal=${APP.currentGoal}`);
+      APP.currentCopy = copy;
+      $('#copy-status').textContent = copy.edited
+        ? copy.stale
+          ? 'Saved edits · source analysis has changed'
+          : 'Saved edits'
+        : 'Generated copy';
+      $('#copy-reset').hidden = !copy.edited;
       renderCopySections(copy);
     } catch (error) {
       $('#copy-sections').innerHTML = '';
@@ -2540,15 +2747,17 @@
     }
   }
 
-  function copyList(items, { icon, label, color }) {
+  function copyList(items, { icon, label, color, interactive = true }) {
     const rows = items
       .map(
         (item) => `
       <div class="copy-block">
         <span class="text-sm leading-relaxed text-[var(--cream-dim)]">${escapeHtml(item)}</span>
-        <button class="btn btn-quiet flex-none" data-action="copy-text" data-text="${escapeHtml(item)}" title="Copy">
-          <i class="fa-regular fa-copy"></i>
-        </button>
+        ${interactive
+          ? `<button class="btn btn-quiet flex-none" data-action="copy-text" data-text="${escapeHtml(item)}" title="Copy">
+               <i class="fa-regular fa-copy"></i>
+             </button>`
+          : ''}
       </div>`,
       )
       .join('');
@@ -2560,15 +2769,17 @@
             <i class="fa-solid ${icon}" style="color:${color}"></i>
             <h2 class="font-display text-base font-600">${label}</h2>
           </div>
-          <button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml(items.join('\n'))}">
-            <i class="fa-regular fa-copy"></i> Copy all
-          </button>
+          ${interactive
+            ? `<button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml(items.join('\n'))}">
+                 <i class="fa-regular fa-copy"></i> Copy all
+               </button>`
+            : ''}
         </div>
         <div class="mt-4 space-y-2">${rows}</div>
       </div>`;
   }
 
-  function renderCopySections(copy) {
+  function renderCopySections(copy, { target = '#copy-sections', interactive = true } = {}) {
     const clusters = copy.adKeywords?.clusters ?? [];
     const negatives = copy.adKeywords?.negatives ?? [];
 
@@ -2578,9 +2789,11 @@
       <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-4">
         <div class="flex items-center justify-between">
           <h3 class="font-display text-sm font-600">${escapeHtml(cluster.name)}</h3>
-          <button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml((cluster.keywords ?? []).join(', '))}">
-            <i class="fa-regular fa-copy"></i>
-          </button>
+          ${interactive
+            ? `<button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml((cluster.keywords ?? []).join(', '))}">
+                 <i class="fa-regular fa-copy"></i>
+               </button>`
+            : ''}
         </div>
         <div class="mt-3 flex flex-wrap gap-2">
           ${(cluster.keywords ?? []).length
@@ -2591,11 +2804,11 @@
       )
       .join('');
 
-    $('#copy-sections').innerHTML = `
-      ${copyList(copy.headlines ?? [], { icon: 'fa-heading', label: 'Hero headlines', color: 'var(--lime)' })}
-      ${copyList(copy.subheads ?? [], { icon: 'fa-align-left', label: 'Supporting subheads', color: 'var(--teal)' })}
-      ${copyList(copy.benefits ?? [], { icon: 'fa-circle-check', label: 'Benefit statements', color: 'var(--amber)' })}
-      ${copyList(copy.ctas ?? [], { icon: 'fa-hand-pointer', label: 'Calls to action', color: 'var(--coral)' })}
+    $(target).innerHTML = `
+      ${copyList(copy.headlines ?? [], { icon: 'fa-heading', label: 'Hero headlines', color: 'var(--lime)', interactive })}
+      ${copyList(copy.subheads ?? [], { icon: 'fa-align-left', label: 'Supporting subheads', color: 'var(--teal)', interactive })}
+      ${copyList(copy.benefits ?? [], { icon: 'fa-circle-check', label: 'Benefit statements', color: 'var(--amber)', interactive })}
+      ${copyList(copy.ctas ?? [], { icon: 'fa-hand-pointer', label: 'Calls to action', color: 'var(--coral)', interactive })}
 
       <div class="card p-5">
         <div class="flex items-center gap-2.5">
@@ -2605,7 +2818,7 @@
         <div class="mt-4 grid gap-3 md:grid-cols-3">${clusterMarkup}</div>
       </div>
 
-      ${copyList(copy.adKeywords?.angles ?? [], { icon: 'fa-lightbulb', label: 'Ad message angles', color: 'var(--amber)' })}
+      ${copyList(copy.adKeywords?.angles ?? [], { icon: 'fa-lightbulb', label: 'Ad message angles', color: 'var(--amber)', interactive })}
 
       <div class="card p-5">
         <div class="flex items-center justify-between gap-3">
@@ -2613,15 +2826,128 @@
             <i class="fa-solid fa-ban text-[var(--coral)]"></i>
             <h2 class="font-display text-base font-600">Negative keywords</h2>
           </div>
-          <button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml(negatives.join(', '))}">
-            <i class="fa-regular fa-copy"></i> Copy all
-          </button>
+          ${interactive
+            ? `<button class="btn btn-quiet" data-action="copy-text" data-text="${escapeHtml(negatives.join(', '))}">
+                 <i class="fa-regular fa-copy"></i> Copy all
+               </button>`
+            : ''}
         </div>
         <p class="mt-1 text-xs text-[var(--muted)]">Exclude these to stop paying for research traffic.</p>
         <div class="mt-4 flex flex-wrap gap-2">
           ${negatives.map((keyword) => `<span class="tag" style="border-color:rgba(255,107,71,0.3);background:rgba(255,107,71,0.08);color:var(--coral)">${escapeHtml(keyword)}</span>`).join('')}
         </div>
       </div>`;
+  }
+
+  function copyEditorField(name, label, values, maxlength) {
+    return `
+      <div class="card p-5">
+        <label class="field-label" for="copy-edit-${name}">${label}</label>
+        <textarea class="input min-h-32" id="copy-edit-${name}" name="${name}"
+                  data-item-max="${maxlength}" spellcheck="true">${escapeHtml(values.join('\n'))}</textarea>
+        <p class="mt-1.5 text-xs text-[var(--muted)]">One item per line · ${maxlength} characters per item</p>
+      </div>`;
+  }
+
+  function renderCopyEditor(copy) {
+    const clusters = (copy.adKeywords?.clusters ?? [])
+      .map(
+        (cluster, index) => `
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--bg-soft)] p-4" data-copy-cluster>
+          <label class="field-label" for="copy-cluster-name-${index}">Cluster name</label>
+          <input class="input copy-cluster-name" id="copy-cluster-name-${index}" maxlength="80"
+                 value="${escapeHtml(cluster.name)}">
+          <label class="field-label mt-3" for="copy-cluster-keywords-${index}">Keywords</label>
+          <textarea class="input min-h-28 copy-cluster-keywords" id="copy-cluster-keywords-${index}">${escapeHtml((cluster.keywords ?? []).join('\n'))}</textarea>
+          <p class="mt-1.5 text-xs text-[var(--muted)]">One keyword per line</p>
+        </div>`,
+      )
+      .join('');
+
+    $('#copy-sections').innerHTML = `
+      <form class="space-y-5" id="copy-editor">
+        <div class="card flex flex-wrap items-center justify-between gap-3 p-5">
+          <div>
+            <h2 class="font-display text-base font-600">Edit recommendations</h2>
+            <p class="mt-1 text-xs text-[var(--muted)]">Changes are saved for ${escapeHtml(goalLabel(APP.currentGoal))} only.</p>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn btn-ghost" type="button" data-action="cancel-copy-edit">Cancel</button>
+            <button class="btn btn-primary" type="submit">
+              <i class="fa-solid fa-floppy-disk"></i> Save copy
+            </button>
+          </div>
+        </div>
+        ${copyEditorField('headlines', 'Hero headlines', copy.headlines ?? [], 120)}
+        ${copyEditorField('subheads', 'Supporting subheads', copy.subheads ?? [], 300)}
+        ${copyEditorField('benefits', 'Benefit statements', copy.benefits ?? [], 300)}
+        ${copyEditorField('ctas', 'Calls to action', copy.ctas ?? [], 80)}
+        <div class="card p-5">
+          <h2 class="font-display text-base font-600">Google Ads keyword clusters</h2>
+          <div class="mt-4 grid gap-3 md:grid-cols-3">${clusters}</div>
+        </div>
+        ${copyEditorField('angles', 'Ad message angles', copy.adKeywords?.angles ?? [], 300)}
+        ${copyEditorField('negatives', 'Negative keywords', copy.adKeywords?.negatives ?? [], 100)}
+      </form>`;
+    $('#copy-editor').addEventListener('submit', saveCopyEdit);
+  }
+
+  function linesFrom(name) {
+    return $(`[name="${name}"]`, $('#copy-editor'))
+      .value.split(/\r?\n/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+  }
+
+  async function saveCopyEdit(event) {
+    event.preventDefault();
+    const payload = {
+      headlines: linesFrom('headlines'),
+      subheads: linesFrom('subheads'),
+      benefits: linesFrom('benefits'),
+      ctas: linesFrom('ctas'),
+      adKeywords: {
+        angles: linesFrom('angles'),
+        negatives: linesFrom('negatives'),
+        clusters: $$('[data-copy-cluster]', $('#copy-editor')).map((cluster) => ({
+          name: $('.copy-cluster-name', cluster).value.trim(),
+          keywords: $('.copy-cluster-keywords', cluster)
+            .value.split(/\r?\n/)
+            .map((value) => value.trim())
+            .filter(Boolean),
+        })),
+      },
+    };
+
+    try {
+      APP.currentCopy = await api(
+        `/projects/${APP.currentProjectId}/copy?goal=${APP.currentGoal}`,
+        { method: 'PUT', body: payload },
+      );
+      toast('Copy edits saved.', 'success');
+      await renderCopyPage();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function resetCopy() {
+    const confirmed = await confirmDialog({
+      title: 'Reset copy edits?',
+      message: `Your saved ${goalLabel(APP.currentGoal)} copy will be replaced by generated recommendations.`,
+      confirmLabel: 'Reset copy',
+    });
+    if (!confirmed) return;
+    try {
+      APP.currentCopy = await api(
+        `/projects/${APP.currentProjectId}/copy?goal=${APP.currentGoal}`,
+        { method: 'DELETE' },
+      );
+      toast('Generated copy restored.', 'success');
+      await renderCopyPage();
+    } catch (error) {
+      reportError(error);
+    }
   }
 
   async function copyToClipboard(text) {
@@ -2654,6 +2980,80 @@
       toast('Download started.', 'success');
     } catch (error) {
       reportError(error);
+    }
+  }
+
+  async function shareReport() {
+    if (!APP.currentProjectId) return;
+    try {
+      const share = await api(`/projects/${APP.currentProjectId}/share`, { method: 'POST' });
+      const url = new URL(share.path, window.location.origin).href;
+      const button = $('[data-action="share-report"]');
+      button.dataset.sharePath = share.path;
+      button.title = url;
+      button.innerHTML = '<i class="fa-solid fa-check"></i> Link copied';
+      $('#revoke-share').hidden = false;
+      await copyToClipboard(url);
+      setTimeout(() => {
+        button.innerHTML = '<i class="fa-solid fa-share-nodes"></i> Share';
+      }, 2500);
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function revokeShare() {
+    const confirmed = await confirmDialog({
+      title: 'Revoke shared link?',
+      message: 'Anyone using the current link will no longer be able to open this report.',
+      confirmLabel: 'Revoke link',
+    });
+    if (!confirmed) return;
+    try {
+      await api(`/projects/${APP.currentProjectId}/share`, { method: 'DELETE' });
+      const button = $('[data-action="share-report"]');
+      delete button.dataset.sharePath;
+      button.removeAttribute('title');
+      $('#revoke-share').hidden = true;
+      toast('Shared link revoked.', 'success');
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  async function loadSharedReport(token) {
+    navigate('share');
+    $('#shared-loading').hidden = false;
+    $('#shared-unavailable').hidden = true;
+    $('#shared-report').hidden = true;
+    try {
+      const report = await api(`/shared/${encodeURIComponent(token)}`, { auth: false });
+      const analysis = {
+        ...report.project,
+        themes: report.themes,
+        insights: report.insights,
+        sources: report.sources,
+      };
+      $('#shared-title').textContent = report.project.name;
+      const link = $('#shared-url');
+      link.textContent = hostOf(report.project.url);
+      link.href = report.project.url;
+      $('#shared-meta').textContent =
+        ` · ${pluralize(report.project.totalKeywords ?? 0, 'keyword')} · goal: ${goalLabel(report.project.goal)}`;
+      $('#shared-summary').innerHTML = summaryCards(analysis);
+      $('#shared-themes').innerHTML = themePanels(analysis);
+      $('#shared-insights').innerHTML = insightPanels(analysis);
+      $('#shared-sources').innerHTML = sourcesPanel(analysis);
+      renderRadarChart('shared-radar', report.themes, APP.sharedCharts);
+      renderBarChart('shared-bar', report.themes, APP.sharedCharts);
+      renderCopySections(report.copy, { target: '#shared-copy', interactive: false });
+      document.title = `${report.project.name} — Shared Convert report`;
+      $('#shared-report').hidden = false;
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) reportError(error);
+      $('#shared-unavailable').hidden = false;
+    } finally {
+      $('#shared-loading').hidden = true;
     }
   }
 
@@ -2754,11 +3154,21 @@
       const editor = $('#sources-editor');
       editor.hidden = !editor.hidden;
     },
+    'edit-themes': () => editThemes(),
+    'add-keyword': (target) => addKeyword(target.dataset.theme),
+    'remove-keyword': (target) =>
+      removeKeyword(target.dataset.theme, Number(target.dataset.index)),
+    'reset-themes': () => resetThemes(),
     'set-goal': (target) => {
       APP.currentGoal = target.dataset.goal;
       renderCopyPage();
     },
+    'edit-copy': () => APP.currentCopy && renderCopyEditor(APP.currentCopy),
+    'cancel-copy-edit': () => APP.currentCopy && renderCopySections(APP.currentCopy),
+    'reset-copy': () => resetCopy(),
     'copy-text': (target) => copyToClipboard(target.dataset.text ?? ''),
+    'share-report': () => shareReport(),
+    'revoke-share': () => revokeShare(),
     'export-csv': () => downloadExport(`/projects/${APP.currentProjectId}/export/csv`, 'keywords.csv'),
     'export-report': () =>
       downloadExport(
@@ -2805,10 +3215,17 @@
      ====================================================================== */
 
   async function init() {
+    const sharedMatch = /^\/share\/([^/]+)\/?$/.exec(window.location.pathname);
+    if (sharedMatch) {
+      await loadSharedReport(decodeURIComponent(sharedMatch[1]));
+      return;
+    }
+
     renderGoalOptions();
 
     if (!loadSession()) {
       navigate('landing');
+      if (window.location.hash === '#signup') openAuth('signup');
       return;
     }
 
