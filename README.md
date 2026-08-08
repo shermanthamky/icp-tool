@@ -133,8 +133,11 @@ where `details` is a list of `{ field, message }` for form-level display.
 
 `PUT /projects/:id/copy` accepts `headlines`, `subheads`, `benefits`, `ctas`, and
 `adKeywords` with `angles`, `negatives`, and `{ name, keywords }` clusters. Array
-counts and item lengths are bounded by the API. The public frontend route
-`/share/<token>` renders the corresponding shared report without an account.
+counts and item lengths are bounded by the API. The read-only fields the matching
+`GET` returns (`projectId`, `goal`, `goalLabel`, `edited`, `stale`, `editedAt`) may be
+sent back untouched, so a client can fetch, edit, and save the same object; any other
+unrecognised key is rejected. The public frontend route `/share/<token>` renders the
+corresponding shared report without an account.
 
 ### Storage
 
