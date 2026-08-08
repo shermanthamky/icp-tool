@@ -1316,6 +1316,7 @@
     projects: [],
     currentProjectId: null,
     currentGoal: 'leads',
+    currentGoalProjectId: null,
     charts: {},
     guestAnalysis: null,
     guestCharts: {},
@@ -1600,6 +1601,7 @@
     APP.token = null;
     APP.projects = [];
     APP.currentProjectId = null;
+    APP.currentGoalProjectId = null;
     APP.currentProject = null;
     localStorage.removeItem(STORAGE_KEYS.user);
     localStorage.removeItem(STORAGE_KEYS.token);
@@ -2555,7 +2557,10 @@
       $('#edit-url').value = project.url;
       $('#edit-linkedin').value = project.linkedin ?? '';
       $('#edit-twitter').value = project.twitter ?? '';
-      APP.currentGoal = project.goal;
+      if (APP.currentGoalProjectId !== project.id) {
+        APP.currentGoal = project.goal;
+        APP.currentGoalProjectId = project.id;
+      }
       APP.editingThemes = false;
       APP.themeDraft = null;
       $('#themes-reset').hidden = !project.themesEdited;
