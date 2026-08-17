@@ -1,0 +1,14 @@
+{
+  "name": "Convert",
+  "install": "npm ci",
+  "terminals": [
+    {
+      "name": "server",
+      "command": "npm run dev"
+    },
+    {
+      "name": "fixture-site",
+      "command": "npm run fixture-site"
+    }
+  ]
+}
